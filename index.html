@@ -450,6 +450,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.15.4', d:'2026-11-29', items:['🖼️ ウィキメディアで、パーツに向かない画像（ポスター・版画・地図・スケッチ・本のページ・写真を四角く切っただけのもの など）を使わないようにしました']},
   {v:'0.15.3', d:'2026-11-29', items:['🧩 はなれた小さな部分（タイヤ・葉っぱ・紙ふぶきなど）も、ちゃんとぶつかるようにしました。小さなかけらも消さずに残します']},
   {v:'0.15.2', d:'2026-11-29', items:['⏳ 積んだあと、タワーが本当に止まるまで次の番にならないようにしました（ゆっくりかたむいている間も待ちます）','⚖️ 次の人がねらっている間にタワーがくずれたときは、前に積んだ人の負けにしました']},
   {v:'0.15.1', d:'2026-11-29', items:['✂️ 画像の切りぬきを見なおしました。細い足・しっぽ・つの・はなれた部分（タイヤや紙ふぶきなど）が欠けにくくなりました','🤍 白い背景の画像で、まわりを線でかこまれた白い部分が消えにくくなりました']},
@@ -632,6 +633,8 @@ function makePiece(im, opts){
       for (Y = 0; Y < h; Y++) for (X = 0; X < w; X++) { var ex = (X + .5 - w/2) / (w*.48), ey = (Y + .5 - h/2) / (h*.48); if (ex*ex + ey*ey > 1) p[(Y*w + X)*4+3] = 0; }
     } else return null;
   }
+  // a real cut-out stands free: if a lot of the frame is still solid, it is a cropped photo or a scan (a square, not a thing)
+  if (!opts.force) { var edge = 0; bidx.forEach(function(q){ if (p[q*4+3] > 110) edge++; }); if (edge / bn > 0.1) return null; }
   // grid mask
   var GN = 56, s = Math.max(w, h) / GN, gw = Math.max(2, Math.ceil(w/s)), gh = Math.max(2, Math.ceil(h/s));
   var PW = gw + 2, PH = gh + 2, on = new Float32Array(PW*PH), cnt = new Float32Array(PW*PH), opaque = 0;
@@ -646,6 +649,8 @@ function makePiece(im, opts){
   for (i = 0; i < PW*PH; i++) m[i] = cnt[i] && on[i]/cnt[i] > 0.3 ? 1 : 0;
   m = erode(dilate(m, PW, PH), PW, PH);            // close tiny gaps (joins nearly-touching parts)
   var parts = components(m, PW, PH); if (!parts.best) return null;
+  // lots of crumbs = the background didn't come off cleanly (old prints, maps, textured paper)
+  if (!opts.force) { var crumbs = parts.sizes.length - 2; if (crumbs > 8) return null; }
   var body = new Uint8Array(PW*PH), show = new Uint8Array(PW*PH), minKeep = 2;
   for (i = 0; i < PW*PH; i++) { var L = parts.lab[i]; if (!L) continue; if (L === parts.best) body[i] = 1; if (parts.sizes[L] >= minKeep) show[i] = 1; }
   m = fillHoles(body, PW, PH);
@@ -758,6 +763,8 @@ function makeBlob(n){
 }
 
 /* ---------- search (Wikimedia Commons) ---------- */
+// pictures filed under these kinds of categories are not "a thing to stack": posters, prints, maps, drawings, book pages…
+var BADCAT = /(posters|logos|maps\b|stamps|coats of arms|flags|diagrams|engravings|woodcuts|woodblock|ukiyo-e|prints\b|lithographs|etchings|drawings|sketches|line art|cartoons|comics|film|movie|album covers|book|scans|pages|manuscripts|paintings|artworks|signs\b|icons|pictograms|heraldry|typography|advertisements|postcards|text\b|calligraphy|illustrations from)/i;
 var BAD = /map|diagram|chart|logo|icon|flag|graph|plan\b|sign|text|screenshot|coat.of.arms|svg|seal|emblem|symbol|stamp|poster|drawing|sketch|cartoon|clipart|silhouette|pictogram|blueprint|schema|scheme|location|locator|route|timeline|banner|button|font/i;
 var job = 0, POOL = [], CREDITS = [], TARGET = 10, TOPIC = '', SEEN = {topic:'', titles:{}};
 function api(url){ return fetch(url).then(function(r){ if (!r.ok) throw r.status; return r.json(); }); }
@@ -769,12 +776,12 @@ function toEnglish(q){
 }
 function commons(q){
   var u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=40'
-    + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=360&iiextmetadatafilter=Artist|LicenseShortName&gsrsearch=' + encodeURIComponent(q);
+    + '&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=360&iiextmetadatafilter=Artist|LicenseShortName|Categories&gsrsearch=' + encodeURIComponent(q);
   return api(u).then(function(j){
     var ps = (j.query && j.query.pages) || [];
     ps.sort(function(a, b){ return (a.index || 0) - (b.index || 0); });
     return ps.map(function(p){ return {title:p.title, pid:p.pageid, ii:p.imageinfo && p.imageinfo[0]}; })
-      .filter(function(o){ return o.ii && o.ii.thumburl && /png|jpeg/.test(o.ii.mime || '') && !BAD.test(o.title); });
+      .filter(function(o){ var md = o.ii && o.ii.extmetadata, cats = (md && md.Categories && md.Categories.value) || ''; return o.ii && o.ii.thumburl && /png|jpeg/.test(o.ii.mime || '') && !BAD.test(o.title) && !BADCAT.test(cats); });
   }).catch(function(){ return []; });
 }
 function strip(h){ var e = document.createElement('div'); e.innerHTML = h || ''; return (e.textContent || '').replace(/\s+/g, ' ').trim(); }
