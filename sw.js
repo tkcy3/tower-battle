@@ -1,14 +1,15 @@
 // たわーばとる: オフライン用の保存（tkcy3.github.io の各ゲーム共通の作り）
 // - ネットを先に見に行き、3秒たってもつながらなければ保存してある分ですぐ始める（電波が弱い場所でも待たせない）
 // - 消すのは自分の古い保存（tower-battle-…）だけ。同じサイトのほかのゲームの保存には触らない
-// - 書体・パーツの画像・画像さがしの結果は一度読み込んだものを保存して、オフラインでも使う
-const P='tower-battle-',C=P+'v45',RT=P+'rt',WAIT=3000,FILES=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-512.png'];
+// - 書体は一度読み込んだものを保存して、オフラインでも使う
+// - パーツの画像はためない（オフラインのときは画像をさがさない「なかまたち」だけで遊ぶ）
+const P='tower-battle-',C=P+'v46',RT=P+'fonts',WAIT=3000,FILES=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-512.png'];
 const SCOPE=new URL(self.registration.scope).pathname;
-const EXT={fixed:/^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|upload\.wikimedia\.org|wsrv\.nl|cdn\.jsdelivr\.net|blogger\.googleusercontent\.com|[0-9]+\.bp\.blogspot\.com)\//,fresh:/^https:\/\/(commons\.wikimedia\.org|ja\.wikipedia\.org|www\.wikidata\.org)\/w\/api\.php/};
+const EXT={fixed:/^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com)\//,fresh:null};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(P)&&k!==C&&k!==RT).map(k=>caches.delete(k)))));self.clients.claim();});
 function keep(cn,req,r){if(r&&(r.ok||(r.type==='opaque'&&/fonts\.googleapis\.com/.test(req.url)))){const cp=r.clone();caches.open(cn).then(c=>c.put(req,cp)).then(()=>cn===RT&&trim());}return r;}
-function trim(){caches.open(RT).then(c=>c.keys().then(ks=>{if(ks.length>400)return Promise.all(ks.slice(0,ks.length-400).map(k=>c.delete(k)));}));}
+function trim(){caches.open(RT).then(c=>c.keys().then(ks=>{if(ks.length>30)return Promise.all(ks.slice(0,ks.length-30).map(k=>c.delete(k)));}));}
 function netFirst(req,cn,opt,nav){
   const mo=nav?{ignoreSearch:true}:undefined;
   return new Promise(res=>{
