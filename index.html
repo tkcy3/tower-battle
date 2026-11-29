@@ -1677,12 +1677,17 @@ function guestRetry(){
   clearTimeout(NET.retryT); NET.retryT = setTimeout(guestRetry, 3000);
   if (FAKE) { if (NET.fakeCh) NET.fakeCh.raw.postMessage({to:'host', k:'join'}); return; }
   var peer = NET.peer;
+  if (NET.connecting && !peer) return;   // still fetching the relay list
   if (!peer || peer.destroyed) { guestPeer(); return; }
   if (peer.disconnected) { try { peer.reconnect(); } catch(e) {} return; }
   connectHost();
 }
 function guestPeer(){
-  var peer = new Peer(); NET.peer = peer;
+  var my = NET; NET.connecting = true;
+  iceServers().then(function(ice){ if (NET === my && !NET.leaving) guestPeer2(ice); });
+}
+function guestPeer2(ice){
+  var peer = new Peer(peerOpts(ice)); NET.peer = peer; NET.connecting = false;
   peer.on('open', function(){ if (NET && NET.peer === peer) connectHost(); });
   peer.on('error', function(err){
     if (!NET || NET.peer !== peer) return;
@@ -1710,6 +1715,27 @@ function makeRoom(){
   hostOpen(null);
 }
 // open the room. fixedNo: coming back to the same room after the app was closed (the number may stay busy for a few seconds)
+/* ---------- relay (TURN): lets two phones on mobile networks reach each other ----------
+   Phone carriers hide phones behind shared addresses, so a direct line often can't be made.
+   Then the data goes through Cloudflare's relay. Our small helper (turn-worker/, on Cloudflare Workers)
+   hands out passwords that expire in a day; the real key never reaches the browser. Wi-Fi games still go direct. */
+var TURN_URL = '';
+var ICE_P = null;
+function iceServers(){
+  if (!TURN_URL || FAKE) return Promise.resolve(null);
+  if (ICE_P) return ICE_P;
+  ICE_P = Promise.race([
+    fetch(TURN_URL, {cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }),
+    new Promise(function(r){ setTimeout(function(){ r(null); }, 5000); })
+  ]).then(function(j){
+    var list = Array.isArray(j) ? j : (j && j.iceServers);
+    if (!Array.isArray(list) || !list.length) { ICE_P = null; return null; }
+    setTimeout(function(){ ICE_P = null; }, 6 * 3600e3);   // fetch fresh passwords now and then
+    return [{urls:'stun:stun.l.google.com:19302'}].concat(list);
+  }).catch(function(){ ICE_P = null; return null; });
+  return ICE_P;
+}
+function peerOpts(ice){ return ice ? {config:{iceServers:ice}} : undefined; }
 function hostOpen(fixedNo){
   var tries = 0;
   function attempt(){
@@ -1721,7 +1747,11 @@ function hostOpen(fixedNo){
       if (fixedNo) ch.raw.postMessage({to:'guest', k:'hi'});   // wake a guest who is waiting for us
       roomReady(no); return;
     }
-    var peer = new Peer(PREFIX + no); NET.peer = peer;
+    var my = NET;
+    iceServers().then(function(ice){ if (NET === my && !NET.leaving) hostPeer(no, ice); });
+  }
+  function hostPeer(no, ice){
+    var peer = new Peer(PREFIX + no, peerOpts(ice)); NET.peer = peer;
     peer.on('open', function(){ roomReady(no); });
     peer.on('disconnected', function(){ if (NET && NET.peer === peer && !NET.leaving) { try { peer.reconnect(); } catch(e) {} } });
     peer.on('error', function(err){
