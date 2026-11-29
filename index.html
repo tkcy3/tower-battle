@@ -450,6 +450,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.2', d:'2026-11-29', items:['🐟 暗い写真で、背景とまぎれる生きもの（深海魚など）がぼろぼろに切りぬかれるのをはじくようにしました']},
   {v:'0.16.1', d:'2026-11-29', items:['🛰️ ウィキメディアで、衛星写真・グラフ・写真をならべた画像・四角い写真など、パーツに向かない画像をさらにはじくようにしました']},
   {v:'0.16.0', d:'2026-11-29', items:['📶 ネット対戦を、専用の中継サーバー経由にしました。モバイル回線どうしでも つながるようになりました','🔁 つながりが切れても、自動でつなぎなおして つづきから遊べます']},
   {v:'0.15.4', d:'2026-11-29', items:['🖼️ ウィキメディアで、パーツに向かない画像（ポスター・版画・地図・スケッチ・本のページ・写真を四角く切っただけのもの など）を使わないようにしました']},
@@ -630,6 +631,16 @@ function makePiece(im, opts){
           if (d2 > 3) continue;
           seen[q2] = 1; dep[q2] = d2; qu[qt++] = q2;
         }
+      }
+      // the edge must be crisp: a dark animal on a dark photo (deep-sea fish…) comes off in ragged bits
+      if (!opts.force) {
+        var eb = 0, soft = 0;
+        for (j = 0; j < N; j++) { if (p[j*4+3] < 24) continue; var jx = j % w, jy = (j / w) | 0;
+          if (!((jx > 0 && p[(j-1)*4+3] < 24) || (jx < w-1 && p[(j+1)*4+3] < 24) || (jy > 0 && p[(j-w)*4+3] < 24) || (jy < h-1 && p[(j+w)*4+3] < 24))) continue;
+          eb++; var mx = 0;
+          for (var ay = -3; ay <= 3; ay++) for (var ax = -3; ax <= 3; ax++) { var yy2 = jy + ay, xx2 = jx + ax; if (yy2 < 0 || yy2 >= h || xx2 < 0 || xx2 >= w) continue; var k2 = yy2*w + xx2; if (p[k2*4+3] < 24) continue; var dd = cdist(p, k2*4, med); if (dd > mx) mx = dd; }
+          if (mx < TOL*2.5) soft++; }
+        if (eb && soft / eb > 0.4) return null;
       }
     } else if (opts.force) {
       for (Y = 0; Y < h; Y++) for (X = 0; X < w; X++) { var ex = (X + .5 - w/2) / (w*.48), ey = (Y + .5 - h/2) / (h*.48); if (ex*ex + ey*ey > 1) p[(Y*w + X)*4+3] = 0; }
