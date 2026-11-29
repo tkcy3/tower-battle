@@ -47,6 +47,7 @@ input.tx:focus{border-color:var(--p1)}
 #topicBlock.frOnly #topic,#topicBlock.frOnly #chips{opacity:.35;pointer-events:none}
 #topicBlock.frOnly #topic{background:#f4f1ea}
 .src button.on{background:#e9f1fc;border-color:var(--p1);color:var(--p1d)}
+.src button.offl,#mode button.offl{opacity:.35}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .seg button{font-size:15px;padding:8px 2px 9px;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
 .seg button i{font-style:normal;font-size:22px;line-height:1.1}
@@ -546,7 +547,8 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
-  {v:'0.16.7', d:'2026-11-30', items:['📶 電波がなくても遊べるようにしました（一度使ったパーツの画像・画像さがしの結果も保存。オフライン中のプレイ記録はつながったときに送る）']},
+  {v:'0.16.8', d:'2026-11-30', items:['📶 オフラインのときは「なかまたち」だけで遊ぶ形にして、画像のためこみをやめました']},
+  {v:'0.16.7', d:'2026-11-30', items:['📶 電波がなくても遊べるようにしました。オフラインのときは「なかまたち」だけで遊べます（ネット対戦はつながっているときだけ）。オフライン中のプレイ記録は、つながったときに送ります']},
   {v:'0.16.6', d:'2026-11-30', items:['📝 プレイ記録の送信の同意に「ホーム画面に追加して遊んでいるか」を加え、内容を確かめ直していただくようにしました']},
   {v:'0.16.5', d:'2026-11-29', items:['🤔 パーツの名前（ゲーム中の上の名札）や、さがす画面の絵をタップすると「どうしてこれ？」が出るようにしました。ウィキメディアなら、お題からどの分類をたどってその画像にたどり着いたかが分かります']},
   {v:'0.16.4', d:'2026-11-29', items:['🔍 パーツをさがしている間は、虫めがねが動き、あと何こか分かる空きわくとしましまのバーが出るようにしました。そろったら ✅ とみどりのバーに変わります','▶️ さがしている途中で遊び始めるボタンは「いまの○こであそぶ」と出るようにしました']},
@@ -632,9 +634,13 @@ if (S.topic) $('topic').value = S.topic;
 var SRC_NAME = {fr:'なかまたち', ira:'いらすとや', emo:'えもじ', wiki:'ウィキ'};
 if (!Array.isArray(S.srcs)) S.srcs = [S.src === 'ira' ? 'ira' : 'wiki'];
 S.srcs = S.srcs.filter(function(x){ return SRC_NAME[x]; }); if (!S.srcs.length) S.srcs = ['wiki'];
-function frOnly(){ return S.srcs.length === 1 && S.srcs[0] === 'fr'; }
+/* オフラインのときは「なかまたち」だけで遊ぶ（画像をさがせないため）。えらんだ設定そのものは変えずに残す */
+var OFF = navigator.onLine === false;
+function SRCS(){ return OFF ? ['fr'] : S.srcs; }
+function frOnly(){ var a = SRCS(); return a.length === 1 && a[0] === 'fr'; }
 function drawSrc(){
-  Array.prototype.forEach.call($('srcSeg').querySelectorAll('button'), function(b){ b.classList.toggle('on', S.srcs.indexOf(b.dataset.s) >= 0); });
+  Array.prototype.forEach.call($('srcSeg').querySelectorAll('button'), function(b){ b.classList.toggle('on', SRCS().indexOf(b.dataset.s) >= 0); b.classList.toggle('offl', OFF && b.dataset.s !== 'fr'); });
+  $('srcSeg').querySelector('.srcLbl').textContent = OFF ? '📶 オフラインのときは なかまたちだけで あそべるよ' : 'パーツのもと（いくつでも えらべるよ）';
   var f = frOnly(); $('topicBlock').classList.toggle('frOnly', f); $('topic').disabled = f;
   $('topic').placeholder = f ? 'お題なしで なかまたちと あそぶよ' : 'お題を入れてね';
   if (f && $('topic').value) { $('topic').dataset.keep = $('topic').value; $('topic').value = ''; }
@@ -642,6 +648,7 @@ function drawSrc(){
 }
 $('srcSeg').addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return; var v = b.dataset.s, i = S.srcs.indexOf(v);
+  if (OFF) { if (v !== 'fr') toast('オフラインのときは なかまたちだけで あそべるよ'); return; }
   if (i >= 0) { if (S.srcs.length === 1) { toast('どれか1つは えらんでね'); return; } S.srcs.splice(i, 1); } else S.srcs.push(v);
   S.srcs.sort(function(a, b2){ return Object.keys(SRC_NAME).indexOf(a) - Object.keys(SRC_NAME).indexOf(b2); }); save(); drawSrc();
 });
@@ -649,8 +656,9 @@ drawSrc();
 if (S.name) $('myName').value = S.name;
 var MODE = S.mode;
 function setMode(m){
+  if (OFF && m === 'net') { toast('ネット対戦は ネットにつながっているときに あそべるよ'); m = MODE && MODE !== 'net' ? MODE : 'solo'; }
   MODE = m; S.mode = m; save();
-  Array.prototype.forEach.call($('mode').children, function(b){ b.classList.toggle('on', b.dataset.m === m); });
+  Array.prototype.forEach.call($('mode').children, function(b){ b.classList.toggle('on', b.dataset.m === m); b.classList.toggle('offl', OFF && b.dataset.m === 'net'); });
   $('netBox').classList.toggle('hidden', m !== 'net');
   $('topicHome').classList.toggle('hidden', m !== 'solo');
   $('lenBox').classList.toggle('hidden', m !== 'cpu');
@@ -663,6 +671,10 @@ function drawLen(){ ['lenSeg', 'lobLen'].forEach(function(id){ Array.prototype.f
 drawLen();
 $('mode').addEventListener('click', function(e){ var b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
 setMode(MODE);
+function onNet(){   // つながった／切れたときに、えらべるものを切り替える
+  var o = navigator.onLine === false; if (o === OFF) return; OFF = o; drawSrc(); setMode(MODE === 'net' && OFF ? 'solo' : MODE);
+}
+addEventListener('online', onNet); addEventListener('offline', onNet);
 function getTopic(){ if (frOnly()) return FRIENDS; var t = ($('topic').value || '').trim(); if (!t) { t = CHIPS[0][0]; $('topic').value = t; } S.topic = t; save(); return t; }
 function getName(){ var n = ($('myName').value || '').trim().slice(0, 8); S.name = n; save(); return n || 'ななし'; }
 $('topic').addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); $('topic').blur(); if (!$('pick').classList.contains('hidden')) pickGo(); else if (MODE === 'solo') startLocal(); } });
@@ -1164,9 +1176,9 @@ function searchPieces(topic, cb){
     (function next(){ if (my !== job) return; if (fi < fp.length) { POOL.push(fp[fi++]); cb.progress(POOL[POOL.length - 1]); setTimeout(next, 60); } else cb.done(); })();
     return;
   }
-  var srcs = S.srcs.filter(function(k){ return k !== 'fr'; }), key = srcs.join('+') + ':' + topic;
+  var srcs = SRCS().filter(function(k){ return k !== 'fr'; }), key = srcs.join('+') + ':' + topic;
   if (!srcs.length) srcs = ['wiki'];
-  if (S.srcs.indexOf('fr') >= 0) {   // a few friends join the topic's pictures
+  if (SRCS().indexOf('fr') >= 0) {   // a few friends join the topic's pictures
     friendPieces().sort(function(){ return Math.random() - 0.5; }).slice(0, 4).forEach(function(pc){ POOL.push(pc); cb.progress(pc); });
   }
   if (SEEN.topic !== key) SEEN = {topic:key, titles:{}};
@@ -1714,7 +1726,7 @@ function poolMix(){ var m = {}; POOL.forEach(function(pc){ var k = pc.src || (pc
 function sendLog(ev, extra){
   if (!shareOn()) return;
   try {
-    var me = myIdx(), d = {v:VERSION, id:devId(), ev:ev, mode:MODE, topic:TOPIC, srcs:S.srcs.join(' '), pool:POOL.length, mix:poolMix(),
+    var me = myIdx(), d = {v:VERSION, id:devId(), ev:ev, mode:MODE, topic:TOPIC, srcs:SRCS().join(' '), pool:POOL.length, mix:poolMix(),
       n:count, h:Math.round(LOG.hmax), alt:altLv ? ALT[altLv - 1].k : '', rot:LOG.rot, sec:LOG.t0 ? Math.round((Date.now() - LOG.t0) / 1000) : 0,
       res:MODE === 'solo' ? '' : (loser < 0 ? '' : (loser === me ? 'lose' : 'win')), len:MATCH ? MATCH.len : 0, wins:MATCH ? MATCH.wins.join('-') : '', game:MATCH ? MATCH.game + 1 : 0,
       role:NET ? NET.role : '', games:S.games || 0, app:isApp() ? 1 : 0};
