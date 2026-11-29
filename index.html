@@ -64,7 +64,25 @@ input.tx:focus{border-color:var(--p1)}
 .ltx{font-size:20px;text-align:center;line-height:1.5}
 .lnum{font-size:44px;font-weight:900}
 .thumbs{display:grid;grid-template-columns:repeat(5,56px);gap:8px;min-height:56px}
-.thumbs canvas{width:56px;height:56px;object-fit:contain;background:#fff;border-radius:14px}
+.thumbs canvas{width:56px;height:56px;object-fit:contain;background:#fff;border-radius:14px;animation:lin .35s ease-out}
+.thumbs .slot{width:56px;height:56px;border-radius:14px;border:2px dashed rgba(58,74,90,.25);box-sizing:border-box;background:linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.7) 50%,rgba(255,255,255,0) 70%) 0 0/250% 100%;animation:lshine 1.4s linear infinite}
+.licon{font-size:46px;line-height:1;height:50px}
+#load.busy .licon{animation:lsearch 1.3s ease-in-out infinite}
+#load.ok .licon{animation:lpop .45s ease-out}
+.ldots{display:none;width:1.1em;overflow:hidden;white-space:nowrap;vertical-align:bottom;text-align:left}
+#load.busy .ldots{display:inline-block;animation:ldots 1.2s steps(4,end) infinite}
+.lnum small{font-size:20px;color:var(--muted);margin-left:4px}
+.lbar{width:min(280px,78%);height:12px;border-radius:7px;background:rgba(58,74,90,.12);overflow:hidden}
+.lbar i{display:block;height:100%;width:0;border-radius:7px;background:#f5b942;transition:width .35s,background .3s}
+#load.busy .lbar i{background:repeating-linear-gradient(-45deg,#f5b942 0 10px,#ffd27a 10px 20px) 0 0/28px 100%;animation:lstripe .6s linear infinite}
+#load.ok .lbar i{background:#5cc46a}
+#load.ok #loadGo{animation:lpop .45s ease-out}
+@keyframes lsearch{0%,100%{transform:translate(-14px,2px) rotate(-12deg)}50%{transform:translate(14px,-6px) rotate(12deg)}}
+@keyframes lpop{0%{transform:scale(.4)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes ldots{from{width:0}to{width:1.1em}}
+@keyframes lstripe{to{background-position:28px 0}}
+@keyframes lshine{from{background-position:120% 0}to{background-position:-120% 0}}
+@keyframes lin{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 #roomNo{font-size:64px;font-weight:900;letter-spacing:10px;line-height:1}
 /* hud */
 #hud{position:fixed;left:0;right:0;top:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 10px) 10px 0;pointer-events:none;z-index:5}
@@ -243,8 +261,10 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
 </div>
 
 <div id="load" class="layer hidden">
-  <div class="ltx" id="loadTx">さがしてるよ</div>
-  <div class="lnum" id="loadN">0</div>
+  <div class="licon" id="loadIcon">🔍</div>
+  <div class="ltx"><span id="loadTx">さがしてるよ</span><span class="ldots" id="loadDots">…</span></div>
+  <div class="lnum"><span id="loadN">0</span><small id="loadOf"></small></div>
+  <div class="lbar" id="loadBarW"><i id="loadBar"></i></div>
   <div id="loadDiag" style="font-size:13px;color:var(--muted);text-align:center;min-height:1em"></div>
   <div class="thumbs" id="thumbs"></div>
   <button class="big hidden" id="loadGo" style="max-width:280px">これであそぶ</button>
@@ -450,6 +470,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.4', d:'2026-11-29', items:['🔍 パーツをさがしている間は、虫めがねが動き、あと何こか分かる空きわくとしましまのバーが出るようにしました。そろったら ✅ とみどりのバーに変わります','▶️ さがしている途中で遊び始めるボタンは「いまの○こであそぶ」と出るようにしました']},
   {v:'0.16.3', d:'2026-11-29', items:['🐟 暗い写真の生きものに白い点々があっても、ぼろぼろの切りぬきをはじけるようにしました','🎖️ ウィキメディアで、紋章・ワッペン・説明図（インフォグラフィック）もはじくようにしました']},
   {v:'0.16.2', d:'2026-11-29', items:['🐟 暗い写真で、背景とまぎれる生きもの（深海魚など）がぼろぼろに切りぬかれるのをはじくようにしました']},
   {v:'0.16.1', d:'2026-11-29', items:['🛰️ ウィキメディアで、衛星写真・グラフ・写真をならべた画像・四角い写真など、パーツに向かない画像をさらにはじくようにしました']},
@@ -1120,16 +1141,37 @@ function fillBlobs(){
 /* ---------- searching for pieces (whoever picks the topic) ---------- */
 // LOADCTX.mine: the person here picked the topic (show これであそぶ / さがしなおす); LOADCTX.done: what happens once the pieces are fixed
 var LOADCTX = {mine:true, done:null, back:null};
+// the searching screen: busy (magnifier moving, striped bar, empty slots waiting) or finished (✅, green bar)
+var LOADTOT = 0;
+function loadBusy(total){
+  LOADTOT = total || 0; var L = $('load'); L.classList.add('busy'); L.classList.remove('ok');
+  $('loadIcon').textContent = '🔍'; $('thumbs').innerHTML = '';
+  for (var i = 0; i < LOADTOT; i++) { var d = document.createElement('div'); d.className = 'slot'; $('thumbs').appendChild(d); }
+  loadCount(0);
+}
+function loadAdd(el){ var t = $('thumbs'), sl = t.querySelector('.slot'); if (sl) t.replaceChild(el, sl); else t.appendChild(el); loadCount(POOL.length); }
+function loadCount(n){
+  $('loadN').textContent = n; $('loadOf').textContent = LOADTOT && $('load').classList.contains('busy') ? '/ ' + LOADTOT : '';
+  $('loadBar').style.width = LOADTOT ? Math.min(100, 100 * n / LOADTOT) + '%' : '0';
+  $('loadBarW').style.display = LOADTOT ? '' : 'none';
+}
+function loadOk(found){
+  var L = $('load'); L.classList.remove('busy'); L.classList.add('ok');
+  $('loadIcon').textContent = found ? '✅' : '😢';
+  [].slice.call($('thumbs').querySelectorAll('.slot')).forEach(function(e){ e.remove(); });
+  loadCount(POOL.length); $('loadBar').style.width = found ? '100%' : '0';
+}
 function runSearch(topic, ctx){
   LOADCTX = ctx;
-  $('thumbs').innerHTML = ''; $('loadN').textContent = '0'; $('loadDiag').textContent = '';
+  $('loadDiag').textContent = ''; loadBusy(TARGET);
   $('loadTx').textContent = (ctx.label || '') + '「' + topic + '」をさがしてるよ';
   $('loadGo').classList.add('hidden'); $('loadRe').classList.add('hidden'); $('loadBack').classList.toggle('hidden', !ctx.mine);
   show('load');
   if (NET && NET.open && ctx.mine) send({t:'topic', topic:topic});
   searchPieces(topic, {
-    progress:function(pc){ $('thumbs').appendChild(thumbCanvas(pc)); $('loadN').textContent = POOL.length; if (POOL.length >= 4 && ctx.mine) $('loadGo').classList.remove('hidden'); },
+    progress:function(pc){ loadAdd(thumbCanvas(pc)); if (POOL.length >= 4 && ctx.mine) { $('loadGo').textContent = 'いまの' + POOL.length + 'こであそぶ'; $('loadGo').classList.remove('hidden'); } },
     done:function(){
+      loadOk(POOL.length > 0); $('loadGo').textContent = 'これであそぶ';
       $('loadTx').textContent = (ctx.label || '') + (POOL.length ? '「' + topic + '」がそろったよ' : '「' + topic + '」は見つからなかったよ');
       if (ctx.mine) { $('loadGo').classList.remove('hidden'); $('loadRe').classList.remove('hidden'); }
       else setTimeout(function(){ if (LOADCTX === ctx) loadDone(); }, 900);
@@ -1148,14 +1190,14 @@ $('loadRe').onclick = function(){ var c = LOADCTX; runSearch(TOPIC, c); };
 $('loadBack').onclick = function(){ job++; var b = LOADCTX.back; if (b) b(); else show('home'); };
 function startPhotos(files){
   job++; NET = null; MATCH = null; setNetClass(); POOL = []; TOPIC = '写真';
-  $('thumbs').innerHTML = ''; $('loadN').textContent = '0'; $('loadTx').textContent = '写真をパーツにしてるよ';
+  $('loadTx').textContent = '写真をパーツにしてるよ'; loadBusy(Math.min(20, files.length));
   $('loadGo').classList.add('hidden'); $('loadRe').classList.add('hidden');
   show('load');
   var my = job;
   Promise.all(files.slice(0, 20).map(function(f){
     var u = URL.createObjectURL(f);
-    return loadImg(u, false).then(function(im){ var pc = makePiece(im, {force:true}); URL.revokeObjectURL(u); if (pc && my === job) { POOL.push(pc); $('thumbs').appendChild(thumbCanvas(pc)); $('loadN').textContent = POOL.length; } }).catch(function(){});
-  })).then(function(){ if (my === job) { LOADCTX = {mine:true, done:function(){ newRound(0); }, back:function(){ show('home'); }}; $('loadTx').textContent = 'できたよ'; $('loadGo').classList.remove('hidden'); } });
+    return loadImg(u, false).then(function(im){ var pc = makePiece(im, {force:true}); URL.revokeObjectURL(u); if (pc && my === job) { POOL.push(pc); loadAdd(thumbCanvas(pc)); } }).catch(function(){});
+  })).then(function(){ if (my === job) { LOADCTX = {mine:true, done:function(){ newRound(0); }, back:function(){ show('home'); }}; loadOk(POOL.length > 0); $('loadTx').textContent = 'できたよ'; $('loadGo').textContent = 'これであそぶ'; $('loadGo').classList.remove('hidden'); } });
 }
 
 /* ---------- game core ---------- */
@@ -1553,7 +1595,7 @@ function rsRestore(r){
   }
   var pp = null; try { pp = JSON.parse(localStorage.getItem(RPOOL) || 'null'); } catch(e) {}
   if (!pp || !pp.pool || !pp.pool.length) { toast('つづきのデータが見つからなかったよ'); rsClear(); leave(); return; }
-  show('load'); $('loadTx').textContent = 'つづきを よういしてるよ…'; $('thumbs').innerHTML = ''; $('loadN').textContent = ''; $('loadDiag').textContent = '';
+  show('load'); loadBusy(0); $('loadTx').textContent = 'つづきを よういしてるよ'; $('loadN').textContent = ''; $('loadDiag').textContent = '';
   $('loadGo').classList.add('hidden'); $('loadRe').classList.add('hidden'); $('loadBack').classList.add('hidden');
   buildPieces(pp.pool).then(function(ps){
     POOL = ps; TOPIC = r.topic || pp.topic || ''; CREDITS = ps.filter(function(p){ return p.credit; }).map(function(p){ return p.credit; }); $('credBtn').classList.toggle('hidden', !CREDITS.length);
