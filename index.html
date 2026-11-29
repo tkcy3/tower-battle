@@ -90,6 +90,19 @@ input.tx:focus{border-color:var(--p1)}
 #tally{font-size:14px;display:flex;gap:8px;text-shadow:0 0 3px #fff,0 0 3px #fff}
 #pName{font-size:14px;font-weight:800;color:var(--ink);background:rgba(255,253,247,.82);padding:3px 12px;border-radius:999px;max-width:86vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pName:empty{display:none}
+#pName{pointer-events:auto;cursor:pointer}
+#pName .whyq{font-size:11px;font-weight:900;color:#fff;background:var(--accent);border-radius:999px;padding:1px 7px;margin-left:6px}
+.thumbs canvas{cursor:pointer}
+#whyBody{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.wst{background:#fff;border-radius:14px;padding:8px 12px;font-size:15px;font-weight:800;line-height:1.45}
+.wst small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.wst.top{background:#fff4d6}
+.wst.img{display:flex;gap:10px;align-items:center}
+.wst.img canvas{width:56px;height:56px;object-fit:contain;flex:none}
+.warr{text-align:center;color:var(--muted);font-size:13px;font-weight:700;padding:2px 0}
+.warr:before{content:'⬇';display:block;font-size:14px}
+.wnote{font-size:13px;color:var(--muted);line-height:1.6;margin-top:8px}
+.wbusy{text-align:center;color:var(--muted);font-size:14px;padding:10px}
 #pName small{font-size:11px;font-weight:700;color:var(--muted);margin-left:6px}
 body.cel #pName,body.result #pName{visibility:hidden}
 #quit{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;width:46px;height:46px;font-size:20px;padding:0;z-index:6}
@@ -331,6 +344,11 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
   <div class="chg" id="chgBody"></div>
   <button class="sub" id="chgC">戻る</button>
 </div></div>
+<div class="ov hidden" id="whyOv"><div class="sheet">
+  <h2>🤔 どうしてこれ？</h2>
+  <div id="whyBody"></div>
+  <button class="sub" id="whyC">とじる</button>
+</div></div>
 <div id="coach"><div id="coachTx"></div><div id="coachRow"><span id="coachDots"></span><button id="coachNext" class="hidden">つぎへ ›</button><button id="coachSkip">スキップ</button></div></div>
 <div class="ov hidden" id="rsOv"><div class="sheet" style="text-align:center">
   <div style="font-size:42px;line-height:1.1">⏯️</div>
@@ -470,6 +488,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.5', d:'2026-11-29', items:['🤔 パーツの名前（ゲーム中の上の名札）や、さがす画面の絵をタップすると「どうしてこれ？」が出るようにしました。ウィキメディアなら、お題からどの分類をたどってその画像にたどり着いたかが分かります']},
   {v:'0.16.4', d:'2026-11-29', items:['🔍 パーツをさがしている間は、虫めがねが動き、あと何こか分かる空きわくとしましまのバーが出るようにしました。そろったら ✅ とみどりのバーに変わります','▶️ さがしている途中で遊び始めるボタンは「いまの○こであそぶ」と出るようにしました']},
   {v:'0.16.3', d:'2026-11-29', items:['🐟 暗い写真の生きものに白い点々があっても、ぼろぼろの切りぬきをはじけるようにしました','🎖️ ウィキメディアで、紋章・ワッペン・説明図（インフォグラフィック）もはじくようにしました']},
   {v:'0.16.2', d:'2026-11-29', items:['🐟 暗い写真で、背景とまぎれる生きもの（深海魚など）がぼろぼろに切りぬかれるのをはじくようにしました']},
@@ -828,7 +847,7 @@ function commons(q){
   }).catch(function(){ return []; });
 }
 function strip(h){ var e = document.createElement('div'); e.innerHTML = h || ''; return (e.textContent || '').replace(/\s+/g, ' ').trim(); }
-function thumbCanvas(pc, size){ var c = document.createElement('canvas'); c.width = pc.w; c.height = pc.h; c.getContext('2d').drawImage(pc.cv, 0, 0); return c; }
+function thumbCanvas(pc, size){ var c = document.createElement('canvas'); c.width = pc.w; c.height = pc.h; c.getContext('2d').drawImage(pc.cv, 0, 0); c.onclick = function(){ showWhy(pc); }; return c; }
 
 // cb.progress(pc) each piece, cb.done() at end. Returns cancel token number.
 /* ---------- いらすとや (Blogger feed, JSONP) ---------- */
@@ -902,7 +921,7 @@ function candWiki(topic, used){
     var N = qs.length;   // each pick gets a pinch of chance, so the same topic brings different pictures each time
     return Promise.all(qs.map(commons)).then(function(rs){
       var seen = {}, list = [];
-      rs.forEach(function(r, qi){ r.forEach(function(o, k){ if (seen[o.title]) return; seen[o.title] = 1; list.push({id:o.title, sc:(N - qi) * 100 - k + Math.random() * 45, o:o}); }); });
+      rs.forEach(function(r, qi){ r.forEach(function(o, k){ if (seen[o.title]) return; seen[o.title] = 1; list.push({id:o.title, sc:(N - qi) * 100 - k + Math.random() * 45, o:o, q:qs[qi], cat:cat, en:en}); }); });
       return rankList(list, used);
     });
   });
@@ -913,6 +932,8 @@ function loadWiki(c){
     var pc = makePiece(im, {}); if (!pc) return null;
     var md = o.ii.extmetadata || {};
     pc.credit = {title:o.title.replace(/^File:/, ''), artist:strip(md.Artist && md.Artist.value), lic:(md.LicenseShortName && md.LicenseShortName.value) || '', url:o.ii.descriptionurl};
+    var fc = ((md.Categories && md.Categories.value) || '').split('|').filter(function(x){ return x && !CAT_SKIP.test(x); }).slice(0, 30);
+    pc.why = {k:'wiki', topic:topic, q:c.q || '', cat:c.cat || '', en:c.en || '', fcats:fc};
     // the file name itself is often gibberish, so name it after the Wikipedia article that uses it
     return wikiName(o.title, o.pid).then(function(n){
       WNAME.tried++; if (n) WNAME.hit++;
@@ -1022,9 +1043,10 @@ function candIra(topic, used){
       [first].concat(rest).forEach(function(r){ r.posts.forEach(function(p){
         if (IRA_BAD.test(p.title) || (!wantPeople && IRA_PEOPLE.test(p.title))) return;
         var sc = 0;
-        if (p.labels.some(function(l){ return lbs.indexOf(l) >= 0; })) sc += 3;
-        if (vars.some(function(v){ return p.title.indexOf(v) >= 0; })) sc += 2;
-        if (!best[p.thumb] || best[p.thumb].sc < sc) best[p.thumb] = {id:p.thumb, sc:sc, o:p};
+        var hl = p.labels.filter(function(l){ return lbs.indexOf(l) >= 0; }), hw = vars.filter(function(v){ return p.title.indexOf(v) >= 0; });
+        if (hl.length) sc += 3;
+        if (hw.length) sc += 2;
+        if (!best[p.thumb] || best[p.thumb].sc < sc) best[p.thumb] = {id:p.thumb, sc:sc, o:p, hl:hl, hw:hw, q:vars[0]};
       }); });
       return rankList(Object.keys(best).map(function(k){ return best[k]; }), used);
     });
@@ -1037,6 +1059,7 @@ function loadIraC(c){
     var pc = makePiece(r.im, {minFill:0.1}); if (!pc) return null;
     pc.credit = {title:o.title, artist:'いらすとや', lic:'いらすとや ご利用規約', url:o.link || 'https://www.irasutoya.com/'}; pc.url = r.url;
     pc.name = iraName(o.title); pc.from = 'いらすとや';
+    pc.why = {k:'ira', topic:TOPIC, title:o.title, hl:c.hl || [], hw:c.hw || [], labels:(o.labels || []).slice(0, 8)};
     return pc;
   });
 }
@@ -1049,12 +1072,15 @@ function candEmo(topic, used){
   if (!EMO) EMO = EMO_RAW.split('\n').map(function(l){ var p = l.split('|'); return {hex:p[0], label:p[1], tags:p[2] ? p[2].split(',') : []}; });
   var vars = variantsOf(topic).concat(EMO_EXTRA[topic] || []), list = [];
   EMO.forEach(function(e){
-    var sc = 0;
+    var sc = 0, hit = '';
     vars.forEach(function(v){
-      if (e.label === v) sc = Math.max(sc, 6); else if (e.tags.indexOf(v) >= 0) sc = Math.max(sc, 5);
-      else if (e.label.indexOf(v) >= 0) sc = Math.max(sc, 3); else if (v.length >= 2 && e.tags.some(function(t){ return t.indexOf(v) >= 0; })) sc = Math.max(sc, 2);
+      var t2 = null;
+      if (e.label === v) { if (sc < 6) { sc = 6; hit = 'name:' + v; } }
+      else if (e.tags.indexOf(v) >= 0) { if (sc < 5) { sc = 5; hit = 'tag:' + v; } }
+      else if (e.label.indexOf(v) >= 0) { if (sc < 3) { sc = 3; hit = 'inname:' + v; } }
+      else if (v.length >= 2 && (t2 = e.tags.filter(function(t){ return t.indexOf(v) >= 0; })[0])) { if (sc < 2) { sc = 2; hit = 'intag:' + t2; } }
     });
-    if (sc) list.push({id:'emo:' + e.hex, sc:sc, o:e});
+    if (sc) list.push({id:'emo:' + e.hex, sc:sc, o:e, hit:hit});
   });
   return Promise.resolve(rankList(list, used));
 }
@@ -1064,6 +1090,7 @@ function loadEmo(c){
     var pc = makePiece(im, {}); if (!pc) return null;
     pc.credit = {title:c.o.label, artist:'Microsoft Fluent Emoji', lic:'MIT License', url:'https://github.com/microsoft/fluentui-emoji'}; pc.url = url;
     pc.name = shortName(c.o.label); pc.from = 'えもじ';
+    pc.why = {k:'emo', topic:TOPIC, hit:c.hit || '', tags:c.o.tags.slice(0, 10)};
     return pc;
   });
 }
@@ -1140,7 +1167,108 @@ function fillBlobs(){
 
 /* ---------- searching for pieces (whoever picks the topic) ---------- */
 // LOADCTX.mine: the person here picked the topic (show これであそぶ / さがしなおす); LOADCTX.done: what happens once the pieces are fixed
-var LOADCTX = {mine:true, done:null, back:null};
+var LOADCTX = {mine:true, done:null, back:null}, NAMEPC = null;
+
+/* ---------- 「どうしてこれ？」: how a picture was found for the topic ---------- */
+var WHYC = {};   // category chains already worked out
+$('pName').addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+$('pName').onclick = function(e){ e.stopPropagation(); if (NAMEPC) showWhy(NAMEPC); };
+$('whyC').onclick = function(){ $('whyOv').classList.add('hidden'); WHYJOB++; };
+$('whyOv').onclick = function(e){ if (e.target === $('whyOv')) $('whyC').onclick(); };
+var WHYJOB = 0;
+function wStep(main, sub, cls){ return '<div class="wst ' + (cls || '') + '">' + main + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+function wArr(t){ return '<div class="warr">' + (t || '') + '</div>'; }
+function q_(t){ return '「' + esc(t) + '」'; }
+function showWhy(pc){
+  if (!pc) return;
+  var my = ++WHYJOB, w = pc.why || {}, b = $('whyBody');
+  $('whyOv').classList.remove('hidden');
+  var img = function(){ var c = document.createElement('canvas'); c.width = pc.w; c.height = pc.h; c.getContext('2d').drawImage(pc.cv, 0, 0); return c; };
+  var tail = function(){
+    var t = wStep('', '', 'img'), d = document.createElement('div');
+    d.innerHTML = '<b>' + esc(pc.name || 'この画像') + '</b>' + (pc.credit && pc.credit.title && pc.credit.title !== pc.name ? '<small>' + esc(pc.credit.title) + '</small>' : '');
+    var box = document.createElement('div'); box.innerHTML = t; box = box.firstChild; box.appendChild(img()); box.appendChild(d); return box;
+  };
+  var topicHead = wStep('お題' + q_(w.topic || TOPIC), '', 'top');
+  var nameNote = function(){
+    if (w.k !== 'wiki') return '';
+    return pc.credit && pc.credit.used ? '<div class="wnote">名前の「' + esc(pc.credit.used) + '」は、この画像がのっているウィキペディアの記事などから見つけたよ。</div>'
+      : '<div class="wnote">この画像の名前は見つからなかったので、お題の名前にしているよ。</div>';
+  };
+  function put(html, note){ if (my !== WHYJOB) return; b.innerHTML = html; b.appendChild(tail()); if (note) b.insertAdjacentHTML('beforeend', note); }
+  if (w.k === 'fr') { put(wStep('なかまたち', 'このゲームのオリジナルのキャラクターだよ', 'top') + wArr()); return; }
+  if (w.k === 'emo') {
+    var h = String(w.hit || ''), kind = h.split(':')[0], word = h.slice(kind.length + 1);
+    var how = {name:'えもじの名前がお題とおなじ', tag:'えもじのキーワードに' + q_(word) + 'が入っていた', inname:'えもじの名前に' + q_(word) + 'がふくまれていた', intag:'えもじのキーワード' + q_(word) + 'にお題の文字がふくまれていた'}[kind] || 'えもじのキーワードで見つかった';
+    put(topicHead + wArr('えもじの一覧からさがす') + wStep(how, w.tags && w.tags.length ? 'キーワード：' + esc(w.tags.join('・')) : '') + wArr()); return;
+  }
+  if (w.k === 'ira') {
+    var why2 = [];
+    if (w.hl && w.hl.length) why2.push('いらすとやの分類' + w.hl.map(q_).join('') + 'に入っていた');
+    if (w.hw && w.hw.length) why2.push('タイトルに' + w.hw.map(q_).join('') + 'が入っていた');
+    if (!why2.length) why2.push('いらすとやの検索で' + q_(w.topic || TOPIC) + 'に引っかかった');
+    put(topicHead + wArr('いらすとやでさがす') + wStep(why2.join('、'), w.labels && w.labels.length ? 'この絵の分類：' + esc(w.labels.join('・')) : '') + wArr()); return;
+  }
+  if (w.k !== 'wiki') { put(wStep('くわしい情報がないよ', 'この画像は、前の版でさがしたものかもしれません', 'top')); return; }
+  var en = w.en && w.en !== w.topic ? wArr('英語にすると') + wStep(q_(w.en)) : '';
+  var q = String(w.q || '');
+  if (!/^(deepcat|incategory):/.test(q)) {
+    var words = q.replace(/filemime:\S+/g, '').trim();
+    put(topicHead + en + wArr('ウィキメディア・コモンズで言葉さがし') + wStep(q_(words) + 'で見つかった', 'ファイル名や説明文に、この言葉が入っていた画像だよ') + wArr(), nameNote());
+    return;
+  }
+  var head = topicHead + en + wArr('ウィキメディア・コモンズの分類') + wStep(q_(w.cat), 'お題の分類。この中にある小さな分類も、ぜんぶさがすよ');
+  put(head + '<div class="wbusy">🔍 どの分類をたどって来たか しらべてるよ…</div>');
+  catChain(w.fcats || [], w.cat).then(function(path){
+    if (my !== WHYJOB) return;
+    if (!path) { put(head + wArr('…いくつかの分類をたどって') , nameNote() + '<div class="wnote">（たどった道すじは見つけられなかったよ）</div>'); return; }
+    return catJa(path).then(function(ja){
+      var html = head;
+      path.slice(1).forEach(function(t){ var n = t.replace(/^Category:/, ''), j = ja[t]; html += wArr('この中の') + wStep(j ? q_(j) : q_(n), j ? esc(n) : ''); });
+      put(html + wArr('この中にあった画像'), nameNote());
+    });
+  }).catch(function(){ put(head + wArr('…いくつかの分類をたどって'), nameNote()); });
+}
+// from the picture's own categories, climb up (parents of parents…) until the topic's category is reached
+function catChain(fcats, goal){
+  var key = goal + '|' + fcats.join('|'); if (WHYC[key] !== undefined) return Promise.resolve(WHYC[key]);
+  var G = 'Category:' + String(goal).replace(/_/g, ' '), C = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=categories&clshow=!hidden&cllimit=max&titles=';
+  var start = fcats.map(function(c){ return 'Category:' + c.replace(/_/g, ' '); });
+  var down = {}, seen = {}, front = [];
+  start.forEach(function(t){ if (!seen[t]) { seen[t] = 1; front.push(t); } });
+  function path(t){ var p = [t]; while (down[t]) { t = down[t]; p.push(t); } return p; }   // goal → … → the picture's category
+  if (seen[G]) return Promise.resolve(WHYC[key] = [G]);
+  function level(d){
+    if (d >= 6 || !front.length) return Promise.resolve(null);
+    var chunks = []; for (var i = 0; i < Math.min(front.length, 150); i += 50) chunks.push(front.slice(i, i + 50));
+    return Promise.all(chunks.map(function(ch){ return api(C + encodeURIComponent(ch.join('|'))).catch(function(){ return null; }); })).then(function(rs){
+      var next = [], hit = null;
+      rs.forEach(function(j){ ((j && j.query && j.query.pages) || []).forEach(function(pg){ (pg.categories || []).forEach(function(c){
+        var t = c.title; if (seen[t]) return; seen[t] = 1; down[t] = pg.title; next.push(t); if (t === G) hit = t;
+      }); }); });
+      if (hit) return path(hit);
+      front = next; return level(d + 1);
+    });
+  }
+  return level(0).then(function(r){ WHYC[key] = r; return r; });
+}
+// Japanese names for categories (the category's Wikidata item, or the subject it stands for)
+function catJa(titles){
+  var out = {};
+  return api('https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=labels|sitelinks|claims&languages=ja&sitefilter=jawiki|commonswiki&sites=commonswiki&titles=' + encodeURIComponent(titles.slice(0, 40).join('|'))).then(function(j){
+    var e = (j && j.entities) || {}, need = {};
+    for (var k in e) {
+      if (/^-/.test(k)) continue; var en = e[k], t = en.sitelinks && en.sitelinks.commonswiki && en.sitelinks.commonswiki.title; if (!t) continue;
+      var n = wdJa(en); if (n && !/^(Category|カテゴリ)[:：]/.test(n)) { out[t] = n; continue; }
+      var c = (en.claims || {}).P301, v = c && c[0] && c[0].mainsnak && c[0].mainsnak.datavalue && c[0].mainsnak.datavalue.value;
+      if (v && v.id) need[v.id] = t;
+    }
+    var ids = Object.keys(need); if (!ids.length) return out;
+    return api(WD + '&ids=' + ids.slice(0, 40).join('|')).then(function(j2){
+      var e2 = (j2 && j2.entities) || {}; for (var q in e2) { var n2 = wdJa(e2[q]); if (n2 && need[q]) out[need[q]] = n2; } return out;
+    });
+  }).catch(function(){ return out; });
+}
 // the searching screen: busy (magnifier moving, striped bar, empty slots waiting) or finished (✅, green bar)
 var LOADTOT = 0;
 function loadBusy(total){
@@ -1327,7 +1455,7 @@ function newTurn(){
 function beginAim(pi, sc){
   camTarget = Math.min(baseCam(), topY - 300);
   cur = makeBody(pi, sc); curX = 0; curAng = angNow = 0; setAng(cur, 0); placeCur();
-  var pc0 = POOL[pi]; $('pName').innerHTML = pc0 && pc0.name ? esc(pc0.name) + '<small>' + esc(pc0.from || '') + '</small>' : '';
+  var pc0 = POOL[pi]; NAMEPC = pc0; $('pName').innerHTML = pc0 && pc0.name ? esc(pc0.name) + '<small>' + esc(pc0.from || '') + '</small>' + (pc0.why ? '<b class="whyq">なぜ？</b>' : '') : '';
   state = 'aim'; updHud();
   LOG.hmax = Math.max(LOG.hmax, GROUND_Y - topY);
   altCheck(); if (TUT) tutTick();
@@ -1421,7 +1549,7 @@ function tutPiece(kind, col){
   var probe = tutDraw0(kind, col, 0, 0); if (!probe) return null;
   var s = Math.sqrt(2300 / probe.area);
   var pc = tutDraw0(kind, col, FR_LINE / s, FR_FACE / s); if (!pc) return null;
-  pc.src = 'fr'; pc.fixSc = s; pc.name = FRIEND_NAME[kind] || ''; pc.from = 'なかまたち'; return pc;
+  pc.src = 'fr'; pc.fixSc = s; pc.name = FRIEND_NAME[kind] || ''; pc.from = 'なかまたち'; pc.why = {k:'fr'}; return pc;
 }
 function tutDraw0(kind, col, lw, fs){
   var c = document.createElement('canvas'); c.width = c.height = 220; var x = c.getContext('2d'), i, a;
@@ -1907,7 +2035,7 @@ $('lobGo').onclick = function(){
 $('lobBack').onclick = function(){ job++; leave(); };
 // pictures that are sent as data go as WebP (keeps the see-through parts, much lighter); browsers that can't make WebP send PNG
 function picData(cv){ var w = ''; try { w = cv.toDataURL('image/webp', 0.9); } catch(e) {} return /^data:image\/webp/.test(w) ? w : cv.toDataURL('image/png'); }
-function pieceData(pc){ return {u:pc.url ? null : picData(pc.cv), url:pc.url || null, w:pc.w, h:pc.h, verts:pc.verts, simple:pc.simple, area:pc.area, credit:pc.credit || null, fixSc:pc.fixSc || null, src:pc.src || null, name:pc.name || '', from:pc.from || '', extra:pc.extra || null}; }
+function pieceData(pc){ return {u:pc.url ? null : picData(pc.cv), url:pc.url || null, w:pc.w, h:pc.h, verts:pc.verts, simple:pc.simple, area:pc.area, credit:pc.credit || null, fixSc:pc.fixSc || null, src:pc.src || null, name:pc.name || '', from:pc.from || '', extra:pc.extra || null, why:pc.why || null}; }
 function sendPieces(){
   NET.ready = false;
   send({t:'pstart', n:POOL.length, topic:TOPIC});
@@ -1961,7 +2089,7 @@ function buildPieces(list){
   return Promise.all(list.map(function(d){
     return loadImg(d.url || d.u, false).then(function(im){
       var c = document.createElement('canvas'); c.width = d.w; c.height = d.h; c.getContext('2d').drawImage(im, 0, 0, d.w, d.h);
-      return {cv:c, w:d.w, h:d.h, verts:d.verts, simple:d.simple, area:d.area, credit:d.credit, url:d.url || null, fixSc:d.fixSc || null, src:d.src || null, name:d.name || '', from:d.from || '', extra:d.extra || null};
+      return {cv:c, w:d.w, h:d.h, verts:d.verts, simple:d.simple, area:d.area, credit:d.credit, url:d.url || null, fixSc:d.fixSc || null, src:d.src || null, name:d.name || '', from:d.from || '', extra:d.extra || null, why:d.why || null};
     });
   }));
 }
@@ -2783,7 +2911,7 @@ function cpuStep(dt){
   if (c.hold > 0.35) { CPU = null; CPU_DROP = true; doDrop(); CPU_DROP = false; }
 }
 
-window.__tb = {wname:function(f, p){ return wikiName(f, p); }, cw:function(t){ return candWiki(t, {}).then(function(l){ return l.map(function(x){ return x.id; }); }); }, alt:function(h){ topY = GROUND_Y - h; camTop = camTarget = Math.min(baseCam(), topY - 300); altCheck(); }, over:function(w){ gameOver(w); }, setMatch:function(m){ MATCH = m; }, jit:function(){ return placed.map(function(b){ return [b.position.x, b.position.y, b.angle]; }); }, setCfg:function(o){ for (var k in o) CFG[k] = o[k]; }, topX:function(){ var t=null; placed.forEach(function(b){ if(!t||b.bounds.min.y<t.bounds.min.y) t=b; }); return t?(t.bounds.min.x+t.bounds.max.x)/2:0; },info:function(){ var b=placed[placed.length-1]; return b?{x:b.position.x,y:b.position.y}:null; },makePiece:makePiece, makeBlob:makeBlob, setPool:function(p){ POOL = p; }, start:function(){ fillBlobs(); if (MODE === 'cpu' && !MATCH) MATCH = {len:99, first:0, game:0, wins:[0, 0]}; newRound(0); }, match:function(){ return MATCH; }, drop:doDrop, rotate:rotate,
+window.__tb = {wname:function(f, p){ return wikiName(f, p); }, why:function(pc, fake){ if (fake) api = fake; showWhy(pc); }, pool:function(){ return POOL; }, cw:function(t){ return candWiki(t, {}).then(function(l){ return l.map(function(x){ return x.id; }); }); }, alt:function(h){ topY = GROUND_Y - h; camTop = camTarget = Math.min(baseCam(), topY - 300); altCheck(); }, over:function(w){ gameOver(w); }, setMatch:function(m){ MATCH = m; }, jit:function(){ return placed.map(function(b){ return [b.position.x, b.position.y, b.angle]; }); }, setCfg:function(o){ for (var k in o) CFG[k] = o[k]; }, topX:function(){ var t=null; placed.forEach(function(b){ if(!t||b.bounds.min.y<t.bounds.min.y) t=b; }); return t?(t.bounds.min.x+t.bounds.max.x)/2:0; },info:function(){ var b=placed[placed.length-1]; return b?{x:b.position.x,y:b.position.y}:null; },makePiece:makePiece, makeBlob:makeBlob, setPool:function(p){ POOL = p; }, start:function(){ fillBlobs(); if (MODE === 'cpu' && !MATCH) MATCH = {len:99, first:0, game:0, wins:[0, 0]}; newRound(0); }, match:function(){ return MATCH; }, drop:doDrop, rotate:rotate,
   state:function(){ return {state:state, count:count, turnP:turnP, placed:placed.length, loser:loser, mode:MODE, net:NET ? {role:NET.role, open:NET.open, room:NET.room, wins:MATCH ? MATCH.wins : null} : null, match:MATCH}; },
   setX:function(x){ curX = x; aimSend(true); }, setPoolBlobs:function(n){ POOL = []; for (var i = 0; i < n; i++) POOL.push(makeBlob(i)); POOL = POOL.filter(Boolean); }};
 requestAnimationFrame(step);
