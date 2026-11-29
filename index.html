@@ -450,6 +450,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.15.3', d:'2026-11-29', items:['🧩 はなれた小さな部分（タイヤ・葉っぱ・紙ふぶきなど）も、ちゃんとぶつかるようにしました。小さなかけらも消さずに残します']},
   {v:'0.15.2', d:'2026-11-29', items:['⏳ 積んだあと、タワーが本当に止まるまで次の番にならないようにしました（ゆっくりかたむいている間も待ちます）','⚖️ 次の人がねらっている間にタワーがくずれたときは、前に積んだ人の負けにしました']},
   {v:'0.15.1', d:'2026-11-29', items:['✂️ 画像の切りぬきを見なおしました。細い足・しっぽ・つの・はなれた部分（タイヤや紙ふぶきなど）が欠けにくくなりました','🤍 白い背景の画像で、まわりを線でかこまれた白い部分が消えにくくなりました']},
   {v:'0.15.0', d:'2026-11-28', items:['⏯️ とちゅうで画面を閉じても、つぎに開いたとき「つづきから」遊べるようになりました（ひとり・CPU・ネット対戦）','📶 ネット対戦でつながりが切れても、すぐにはおわらず、つなぎなおしを待つようにしました。もどってきたら、つづきから遊べます']},
@@ -645,7 +646,7 @@ function makePiece(im, opts){
   for (i = 0; i < PW*PH; i++) m[i] = cnt[i] && on[i]/cnt[i] > 0.3 ? 1 : 0;
   m = erode(dilate(m, PW, PH), PW, PH);            // close tiny gaps (joins nearly-touching parts)
   var parts = components(m, PW, PH); if (!parts.best) return null;
-  var body = new Uint8Array(PW*PH), show = new Uint8Array(PW*PH), minKeep = Math.max(3, parts.sizes[parts.best] * 0.01);
+  var body = new Uint8Array(PW*PH), show = new Uint8Array(PW*PH), minKeep = 2;
   for (i = 0; i < PW*PH; i++) { var L = parts.lab[i]; if (!L) continue; if (L === parts.best) body[i] = 1; if (parts.sizes[L] >= minKeep) show[i] = 1; }
   m = fillHoles(body, PW, PH);
   var area = 0; for (i = 0; i < m.length; i++) area += m[i];
@@ -665,7 +666,30 @@ function makePiece(im, opts){
   var arr = poly.map(function(q){ return [q.x, q.y]; });
   var simple = true; try { decomp.makeCCW(arr); simple = decomp.isSimple(arr); } catch(e) { simple = false; }
   var pa = Math.abs(polyArea(poly)); if (pa < 200) return null;
-  return {cv:cv, w:w, h:h, verts:poly, simple:simple, area:pa};
+  // the other, separate parts (a wheel, a leaf, confetti…) get shapes of their own, so they bump into things too
+  var extra = [], ids = [];
+  for (var L2 = 1; L2 < parts.sizes.length; L2++) if (L2 !== parts.best && parts.sizes[L2] >= 2) ids.push(L2);
+  ids.sort(function(a, b){ return parts.sizes[b] - parts.sizes[a]; });
+  ids.slice(0, 10).forEach(function(L3){
+    var cm = new Uint8Array(PW*PH); for (var k = 0; k < cm.length; k++) if (parts.lab[k] === L3) cm[k] = 1;
+    cm = fillHoles(cm, PW, PH);
+    var pp = parts.sizes[L3] < 4 ? cellBox(cm, PW, s) : trace(cm, PW, PH);
+    if (!pp || pp.length < 3) return;
+    if (!pp[0].x) pp = pp.map(function(q){ return {x:(q[0] - 1 + .5)*s, y:(q[1] - 1 + .5)*s}; });
+    var e2 = s * 0.6, pl = pp.length > 3 ? closedRdp(pp, e2) : pp;
+    while (pl.length > 16) { e2 *= 1.3; pl = closedRdp(pp, e2); }
+    if (pl.length < 3) pl = cellBox(cm, PW, s);
+    if (pl && pl.length >= 3 && Math.abs(polyArea(pl)) > s * s * 0.8) extra.push(pl);
+  });
+  return {cv:cv, w:w, h:h, verts:poly, simple:simple, area:pa, extra:extra};
+}
+// a tiny part: just its bounding square in picture coordinates
+function cellBox(m, W, s){
+  var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (var i = 0; i < m.length; i++) if (m[i]) { var x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  var a = (x0 - 1)*s, b = (y0 - 1)*s, c = x1*s, d = y1*s;
+  return [{x:a, y:b}, {x:c, y:b}, {x:c, y:d}, {x:a, y:d}];
 }
 function erode(m, W, H){ var o = new Uint8Array(m.length); for (var y = 1; y < H-1; y++) for (var x = 1; x < W-1; x++) { var i = y*W + x; if (!m[i]) continue; var ok = 1; for (var dy = -1; dy <= 1 && ok; dy++) for (var dx = -1; dx <= 1; dx++) if (!m[i + dy*W + dx]) { ok = 0; break; } o[i] = ok; } return o; }
 function dilate(m, W, H){ var o = new Uint8Array(m.length); for (var y = 1; y < H-1; y++) for (var x = 1; x < W-1; x++) { var i = y*W + x, v = 0; for (var dy = -1; dy <= 1 && !v; dy++) for (var dx = -1; dx <= 1; dx++) if (m[i + dy*W + dx]) { v = 1; break; } o[i] = v; } return o; }
@@ -1135,7 +1159,15 @@ function areaArr(p){ var a = 0; for (var i = 0; i < p.length; i++) { var j = (i 
 // convex pieces (image coords) for the physics body; each has at most 8 corners
 function convexParts(pc){
   if (pc.parts) return pc.parts;
-  var arr = pc.verts.map(function(q){ return [q.x, q.y]; }), parts = null;
+  return pc.parts = convexOf(pc.verts, pc.simple);
+}
+function extraParts(pc){
+  if (pc.xparts) return pc.xparts;
+  var out = []; (pc.extra || []).forEach(function(v){ var simple = true; try { var a = v.map(function(q){ return [q.x, q.y]; }); decomp.makeCCW(a); simple = decomp.isSimple(a); } catch(e) { simple = false; } out = out.concat(convexOf(v, simple)); });
+  return pc.xparts = out;
+}
+function convexOf(verts, simple){
+  var arr = verts.map(function(q){ return [q.x, q.y]; }), parts = null, pc = {simple:simple};
   if (pc.simple) { try { decomp.makeCCW(arr); decomp.removeCollinearPoints(arr, 0.05); parts = decomp.quickDecomp(arr); } catch(e) { parts = null; } }
   if (!parts || !parts.length) parts = [hullArr(arr)];
   var out = [];
@@ -1143,7 +1175,7 @@ function convexParts(pc){
     if (p.length <= 8) { out.push(p); return; }
     for (var k = 1; k < p.length - 1; k += 6) { var ch = [p[0]]; for (var m = k; m <= Math.min(k + 6, p.length - 1); m++) ch.push(p[m]); if (ch.length >= 3) out.push(ch); }
   });
-  pc.parts = out; return out;
+  return out;
 }
 function makeBody(pi, sc){
   var pc = POOL[pi];
@@ -1152,11 +1184,14 @@ function makeBody(pi, sc){
   if (!c || !isFinite(c.x)) { var mx = 0, my = 0; v.forEach(function(q){ mx += q.x; my += q.y; }); c = {x:mx / v.length, y:my / v.length}; }
   var b = {position:{x:0, y:0}, angle:0, body:null, bounds:{min:{x:0, y:0}, max:{x:0, y:0}},
     outline:v.map(function(q){ return {x:q.x - c.x, y:q.y - c.y}; }), plugin:{pc:pc, pi:pi, sc:sc, c:c, off:{x:-c.x, y:-c.y}}};
+  // every point of every part (main body + separate parts): used for the size, the hover height and the CPU's aim
+  b.pts = b.outline.slice(); (pc.extra || []).forEach(function(e){ e.forEach(function(q){ b.pts.push({x:q.x*sc - c.x, y:q.y*sc - c.y}); }); });
   updBounds(b); return b;
 }
 function updBounds(b){
   var ca = Math.cos(b.angle), sa = Math.sin(b.angle), x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (var i = 0; i < b.outline.length; i++) { var q = b.outline[i], x = b.position.x + q.x * ca - q.y * sa, y = b.position.y + q.x * sa + q.y * ca; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  var P = b.pts || b.outline;
+  for (var i = 0; i < P.length; i++) { var q = P[i], x = b.position.x + q.x * ca - q.y * sa, y = b.position.y + q.x * sa + q.y * ca; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   b.bounds.min.x = x0; b.bounds.min.y = y0; b.bounds.max.x = x1; b.bounds.max.y = y1;
 }
 function setPos(b, x, y){ b.position.x = x; b.position.y = y; updBounds(b); }
@@ -1175,6 +1210,7 @@ function addPhysics(b){
   var sc = b.plugin.sc, c = b.plugin.c, n = 0;
   convexParts(b.plugin.pc).forEach(function(p){ if (fixtureFrom(body, p.map(function(r){ return [(r[0] * sc - c.x) / PS, (r[1] * sc - c.y) / PS]; }))) n++; });
   if (!n) fixtureFrom(body, b.outline.map(function(r){ return [r.x / PS, r.y / PS]; }));
+  extraParts(b.plugin.pc).forEach(function(p){ fixtureFrom(body, p.map(function(r){ return [(r[0] * sc - c.x) / PS, (r[1] * sc - c.y) / PS]; })); });
   body.setUserData(b); b.body = body;
 }
 function isHost(){ return !NET || NET.role === 'host'; }
@@ -1240,7 +1276,7 @@ function updHud(){
   $('waitTx').textContent = (MODE !== 'solo' && !mine && state !== 'over' && state !== 'idle') ? (state === 'aim' ? pname(turnP) + 'が考え中…' : 'ゆれてる…') : '';
 }
 // the piece hangs by its centre: the height depends only on its farthest point, so turning it spins in place
-function hoverR(b){ if (b.plugin.R == null) { var r = 0; b.outline.forEach(function(q){ r = Math.max(r, Math.hypot(q.x, q.y)); }); b.plugin.R = r; } return b.plugin.R; }
+function hoverR(b){ if (b.plugin.R == null) { var r = 0; (b.pts || b.outline).forEach(function(q){ r = Math.max(r, Math.hypot(q.x, q.y)); }); b.plugin.R = r; } return b.plugin.R; }
 function placeCur(){ setPos(cur, curX, topY - CFG.gap - hoverR(cur)); }
 function doDrop(){
   if (state !== 'aim' || !cur) return;
@@ -1730,7 +1766,7 @@ $('lobGo').onclick = function(){
 $('lobBack').onclick = function(){ job++; leave(); };
 // pictures that are sent as data go as WebP (keeps the see-through parts, much lighter); browsers that can't make WebP send PNG
 function picData(cv){ var w = ''; try { w = cv.toDataURL('image/webp', 0.9); } catch(e) {} return /^data:image\/webp/.test(w) ? w : cv.toDataURL('image/png'); }
-function pieceData(pc){ return {u:pc.url ? null : picData(pc.cv), url:pc.url || null, w:pc.w, h:pc.h, verts:pc.verts, simple:pc.simple, area:pc.area, credit:pc.credit || null, fixSc:pc.fixSc || null, src:pc.src || null, name:pc.name || '', from:pc.from || ''}; }
+function pieceData(pc){ return {u:pc.url ? null : picData(pc.cv), url:pc.url || null, w:pc.w, h:pc.h, verts:pc.verts, simple:pc.simple, area:pc.area, credit:pc.credit || null, fixSc:pc.fixSc || null, src:pc.src || null, name:pc.name || '', from:pc.from || '', extra:pc.extra || null}; }
 function sendPieces(){
   NET.ready = false;
   send({t:'pstart', n:POOL.length, topic:TOPIC});
@@ -1777,7 +1813,7 @@ function buildPieces(list){
   return Promise.all(list.map(function(d){
     return loadImg(d.url || d.u, false).then(function(im){
       var c = document.createElement('canvas'); c.width = d.w; c.height = d.h; c.getContext('2d').drawImage(im, 0, 0, d.w, d.h);
-      return {cv:c, w:d.w, h:d.h, verts:d.verts, simple:d.simple, area:d.area, credit:d.credit, url:d.url || null, fixSc:d.fixSc || null, src:d.src || null, name:d.name || '', from:d.from || ''};
+      return {cv:c, w:d.w, h:d.h, verts:d.verts, simple:d.simple, area:d.area, credit:d.credit, url:d.url || null, fixSc:d.fixSc || null, src:d.src || null, name:d.name || '', from:d.from || '', extra:d.extra || null};
     });
   }));
 }
@@ -2567,7 +2603,7 @@ function cpuPlan(){
   }
   for (var k = 0; k < 8; k++) {
     var a = k * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
-    var pts = cur.outline.map(function(q){ return {x:q.x * ca - q.y * sa, y:q.x * sa + q.y * ca}; });
+    var pts = (cur.pts || cur.outline).map(function(q){ return {x:q.x * ca - q.y * sa, y:q.x * sa + q.y * ca}; });
     var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     pts.forEach(function(p){ x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
     var cols = [];
