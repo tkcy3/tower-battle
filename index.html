@@ -450,6 +450,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.3', d:'2026-11-29', items:['🐟 暗い写真の生きものに白い点々があっても、ぼろぼろの切りぬきをはじけるようにしました','🎖️ ウィキメディアで、紋章・ワッペン・説明図（インフォグラフィック）もはじくようにしました']},
   {v:'0.16.2', d:'2026-11-29', items:['🐟 暗い写真で、背景とまぎれる生きもの（深海魚など）がぼろぼろに切りぬかれるのをはじくようにしました']},
   {v:'0.16.1', d:'2026-11-29', items:['🛰️ ウィキメディアで、衛星写真・グラフ・写真をならべた画像・四角い写真など、パーツに向かない画像をさらにはじくようにしました']},
   {v:'0.16.0', d:'2026-11-29', items:['📶 ネット対戦を、専用の中継サーバー経由にしました。モバイル回線どうしでも つながるようになりました','🔁 つながりが切れても、自動でつなぎなおして つづきから遊べます']},
@@ -638,8 +639,8 @@ function makePiece(im, opts){
         for (j = 0; j < N; j++) { if (p[j*4+3] < 24) continue; var jx = j % w, jy = (j / w) | 0;
           if (!((jx > 0 && p[(j-1)*4+3] < 24) || (jx < w-1 && p[(j+1)*4+3] < 24) || (jy > 0 && p[(j-w)*4+3] < 24) || (jy < h-1 && p[(j+w)*4+3] < 24))) continue;
           eb++; var mx = 0;
-          for (var ay = -3; ay <= 3; ay++) for (var ax = -3; ax <= 3; ax++) { var yy2 = jy + ay, xx2 = jx + ax; if (yy2 < 0 || yy2 >= h || xx2 < 0 || xx2 >= w) continue; var k2 = yy2*w + xx2; if (p[k2*4+3] < 24) continue; var dd = cdist(p, k2*4, med); if (dd > mx) mx = dd; }
-          if (mx < TOL*2.5) soft++; }
+          for (var ay = -3; ay <= 3; ay++) for (var ax = -3; ax <= 3; ax++) { var yy2 = jy + ay, xx2 = jx + ax; if (yy2 < 0 || yy2 >= h || xx2 < 0 || xx2 >= w) continue; var k2 = yy2*w + xx2; if (p[k2*4+3] < 24) continue; if (cdist(p, k2*4, med) >= TOL*2.5) mx++; }
+          if (mx < 4) soft++; }   // a lone bright speck doesn't make an edge crisp
         if (eb && soft / eb > 0.4) return null;
       }
     } else if (opts.force) {
@@ -785,8 +786,8 @@ function makeBlob(n){
 
 /* ---------- search (Wikimedia Commons) ---------- */
 // pictures filed under these kinds of categories are not "a thing to stack": posters, prints, maps, drawings, book pages…
-var BADCAT = /(satellite|from space|international space station|\biss\b|landsat|aerial|orthophoto|collages?|montages?|plots\b|visuali[sz]ations?|renders?\b|computer-generated|\bcgi\b|mathematical|graphs\b|charts\b|posters|logos|maps\b|stamps|coats of arms|flags|diagrams|engravings|woodcuts|woodblock|ukiyo-e|prints\b|lithographs|etchings|drawings|sketches|line art|cartoons|comics|film|movie|album covers|book|scans|pages|manuscripts|paintings|artworks|signs\b|icons|pictograms|heraldry|typography|advertisements|postcards|text\b|calligraphy|illustrations from)/i;
-var BAD = /satellite|landsat|modis|aerial|collage|montage|plot|render|simulation|visuali[sz]ation|map|diagram|chart|logo|icon|flag|graph|plan\b|sign|text|screenshot|coat.of.arms|svg|seal|emblem|symbol|stamp|poster|drawing|sketch|cartoon|clipart|silhouette|pictogram|blueprint|schema|scheme|location|locator|route|timeline|banner|button|font/i;
+var BADCAT = /(infographics?|insignias?|crests\b|badges|patches\b|unit patches|size comparisons?|satellite|from space|international space station|\biss\b|landsat|aerial|orthophoto|collages?|montages?|plots\b|visuali[sz]ations?|renders?\b|computer-generated|\bcgi\b|mathematical|graphs\b|charts\b|posters|logos|maps\b|stamps|coats of arms|flags|diagrams|engravings|woodcuts|woodblock|ukiyo-e|prints\b|lithographs|etchings|drawings|sketches|line art|cartoons|comics|film|movie|album covers|book|scans|pages|manuscripts|paintings|artworks|signs\b|icons|pictograms|heraldry|typography|advertisements|postcards|text\b|calligraphy|illustrations from)/i;
+var BAD = /infographic|insignia|crest\b|badge|patch\b|comparison|satellite|landsat|modis|aerial|collage|montage|plot|render|simulation|visuali[sz]ation|map|diagram|chart|logo|icon|flag|graph|plan\b|sign|text|screenshot|coat.of.arms|svg|seal|emblem|symbol|stamp|poster|drawing|sketch|cartoon|clipart|silhouette|pictogram|blueprint|schema|scheme|location|locator|route|timeline|banner|button|font/i;
 var job = 0, POOL = [], CREDITS = [], TARGET = 10, TOPIC = '', SEEN = {topic:'', titles:{}};
 function api(url){ return fetch(url).then(function(r){ if (!r.ok) throw r.status; return r.json(); }); }
 function toEnglish(q){
