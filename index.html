@@ -409,7 +409,9 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
      （「送信しない」と答えた人には聞き直さない）
    - 同意していても、設定でオフ（tkcy3_share='0'）なら送らない
    - 答えたとき・設定を切り替えたとき・ホーム画面に追加して使い始めたときは、ゲームポータルのシートに1行残す
-     （「送信しない」・オフにしたときは、そのことと、どのアプリで選んだかだけ。端末番号などは付けない）     */
+     （「送信しない」・オフにしたときは、そのことと、どのアプリで選んだかだけ。端末番号などは付けない）
+   - 電波がないときの記録はスマホにためておき（tkcy3_q、最大200件）、つながったら送る。
+     遊んだ時刻は qt に入る（フォームの受信時刻は「送れた時刻」になるため）。同意をやめた人の、ためていた記録は捨てる */
 var TKCS = (function(){
   var KEY = 'tkcy3_consent_v1', SHARE = 'tkcy3_share', CS_VER = 4;
   var ITEMS = [
@@ -433,13 +435,37 @@ var TKCS = (function(){
   function viaPortal(){ try { return sessionStorage.getItem('tkcy3_portal') === '1'; } catch(e) { return false; } }
   function inApp(){ try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch(e) { return false; } }
   function devId(){ var v = lsGet('tkcy3_dev'); if (!v) { v = Math.random().toString(36).slice(2, 10); lsSet('tkcy3_dev', v); } return v; }
+  /* ---- sending: right away when online, otherwise kept on the phone until the connection is back ---- */
+  var QK = 'tkcy3_q';
+  function qGet(){ try { return JSON.parse(lsGet(QK) || '[]'); } catch(e) { return []; } }
+  function qSet(a){ lsSet(QK, JSON.stringify(a.slice(-200))); }
+  function rawSend(url, b){
+    var ok = false; try { ok = navigator.sendBeacon && navigator.sendBeacon(url, new URLSearchParams(b)); } catch(e) {}
+    if (!ok) { try { fetch(url, {method:'POST', mode:'no-cors', body:new URLSearchParams(b), keepalive:true}).catch(function(){}); } catch(e) {} }
+  }
+  function stamp(b){   // the time it was played, for records that are sent later
+    var out = new URLSearchParams();
+    new URLSearchParams(b).forEach(function(v, k){ try { var o = JSON.parse(v); if (o && typeof o === 'object' && !o.qt) { o.qt = new Date().toISOString(); v = JSON.stringify(o); } } catch(e) {} out.append(k, v); });
+    return out.toString();
+  }
+  /* post(url, body): a game's play record. always: true for the few lines about the agreement itself */
+  function post(url, body, always){
+    var b = String(body);
+    if (navigator.onLine === false) { var q = qGet(); q.push({u:url, b:stamp(b), a:always ? 1 : 0}); qSet(q); return; }
+    rawSend(url, b);
+  }
+  function flush(){
+    if (navigator.onLine === false) return;
+    var q = qGet(); if (!q.length) return; lsSet(QK, '[]');
+    q.forEach(function(x){ if (x.a || on()) rawSend(x.u, x.b); });   // records of someone who has since said no are dropped
+  }
+  try { addEventListener('online', flush); } catch(e) {}
+  setTimeout(flush, 2500);
   function report(o, anon){   // anon: "送信しない" — only what was chosen and where, nothing that identifies the phone
     try {
       o.cs = CS_VER; o.at = appName();
       if (!anon) { o.id = devId(); o.inst = inApp() ? 1 : 0; o.via = viaPortal() ? 'portal' : 'self'; }
-      var body = new URLSearchParams(); body.append(META_ENTRY, JSON.stringify(o));
-      var ok = false; try { ok = navigator.sendBeacon && navigator.sendBeacon(META_URL, body); } catch(e) {}
-      if (!ok) fetch(META_URL, {method:'POST', mode:'no-cors', body:body, keepalive:true}).catch(function(){});
+      var body = new URLSearchParams(); body.append(META_ENTRY, JSON.stringify(o)); post(META_URL, body, true);
     } catch(e) {}
   }
   /* "installed": the first time this app is used from the home screen (or from the portal app) after agreeing */
@@ -514,12 +540,13 @@ var TKCS = (function(){
     else if (!was && want) { report({ev:'consent', ok:1, how:'on'}); instCheck(); }
     if (cb) cb(want);
   }
-  return {ver:CS_VER, agreed:agreed, needAsk:needAsk, on:on, open:open, setShare:setShare, adopt:adopt};
+  return {ver:CS_VER, agreed:agreed, needAsk:needAsk, on:on, open:open, setShare:setShare, adopt:adopt, post:post};
 })();
 /*TKCS-END*/
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.7', d:'2026-11-30', items:['📶 電波がなくても遊べるようにしました（一度使ったパーツの画像・画像さがしの結果も保存。オフライン中のプレイ記録はつながったときに送る）']},
   {v:'0.16.6', d:'2026-11-30', items:['📝 プレイ記録の送信の同意に「ホーム画面に追加して遊んでいるか」を加え、内容を確かめ直していただくようにしました']},
   {v:'0.16.5', d:'2026-11-29', items:['🤔 パーツの名前（ゲーム中の上の名札）や、さがす画面の絵をタップすると「どうしてこれ？」が出るようにしました。ウィキメディアなら、お題からどの分類をたどってその画像にたどり着いたかが分かります']},
   {v:'0.16.4', d:'2026-11-29', items:['🔍 パーツをさがしている間は、虫めがねが動き、あと何こか分かる空きわくとしましまのバーが出るようにしました。そろったら ✅ とみどりのバーに変わります','▶️ さがしている途中で遊び始めるボタンは「いまの○こであそぶ」と出るようにしました']},
@@ -1693,8 +1720,7 @@ function sendLog(ev, extra){
       role:NET ? NET.role : '', games:S.games || 0, app:isApp() ? 1 : 0};
     if (extra) for (var k in extra) d[k] = extra[k];
     var body = new URLSearchParams(); body.append(SHARE_ENTRY, JSON.stringify(d));
-    var ok = false; try { ok = navigator.sendBeacon && navigator.sendBeacon(SHARE_URL, body); } catch(e) {}
-    if (!ok) fetch(SHARE_URL, {method:'POST', mode:'no-cors', body:body, keepalive:true}).catch(function(){});
+    TKCS.post(SHARE_URL, body);   // offline: kept on the phone and sent when the connection is back
   } catch(e) {}
 }
 function gameEnded(){ if (TUT) return; S.games = (S.games || 0) + 1; save(); sendLog('over'); }
