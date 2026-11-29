@@ -450,6 +450,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.15.1', d:'2026-11-29', items:['✂️ 画像の切りぬきを見なおしました。細い足・しっぽ・つの・はなれた部分（タイヤや紙ふぶきなど）が欠けにくくなりました','🤍 白い背景の画像で、まわりを線でかこまれた白い部分が消えにくくなりました']},
   {v:'0.15.0', d:'2026-11-28', items:['⏯️ とちゅうで画面を閉じても、つぎに開いたとき「つづきから」遊べるようになりました（ひとり・CPU・ネット対戦）','📶 ネット対戦でつながりが切れても、すぐにはおわらず、つなぎなおしを待つようにしました。もどってきたら、つづきから遊べます']},
   {v:'0.14.7', d:'2026-11-28', items:['📶 ネット対戦の通信量を減らしました。パーツが止まっている間は、ほとんど通信しません。ウィキメディアなどの絵も軽い形式で送ります']},
   {v:'0.14.6', d:'2026-11-28', items:['🔧 v0.14.5 でホーム画面がうまく表示されなかったのを直しました']},
@@ -602,12 +603,28 @@ function makePiece(im, opts){
     var med = [median(R), median(G), median(B)], TOL = 44, near = 0;
     bidx.forEach(function(q){ if (p[q*4+3] < 24 || cdist(p, q*4, med) < TOL*1.2) near++; });
     if (near / bn >= 0.7) {
-      var seen = new Uint8Array(w*h), qu = new Int32Array(w*h), qh = 0, qt = 0;
-      bidx.forEach(function(q){ if (!seen[q] && (p[q*4+3] < 24 || cdist(p, q*4, med) < TOL)) { seen[q] = 1; qu[qt++] = q; } });
+      // the subject: anything clearly unlike the background. Grow it by 2 px so the fill can't slip through
+      // tiny gaps in an outline and eat a white body inside it
+      var N = w*h, isBg = new Uint8Array(N), wall = new Uint8Array(N), j;
+      for (j = 0; j < N; j++) isBg[j] = (p[j*4+3] < 24 || cdist(p, j*4, med) < TOL) ? 1 : 0;
+      for (Y = 0; Y < h; Y++) for (X = 0; X < w; X++) {
+        if (isBg[Y*w + X]) continue;
+        for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) { if (dx*dx + dy*dy > 5) continue; var yy = Y + dy, xx = X + dx; if (yy >= 0 && yy < h && xx >= 0 && xx < w) wall[yy*w + xx] = 1; }
+      }
+      var seen = new Uint8Array(N), dep = new Uint8Array(N), qu = new Int32Array(N), qh = 0, qt = 0;
+      bidx.forEach(function(q){ if (!seen[q] && isBg[q] && !wall[q]) { seen[q] = 1; qu[qt++] = q; } });
+      if (!qt) bidx.forEach(function(q){ if (!seen[q] && isBg[q]) { seen[q] = 1; qu[qt++] = q; } });
       while (qh < qt) {
         var c = qu[qh++]; p[c*4+3] = 0; var cx = c % w, cy = (c / w) | 0;
         var nb = [cx > 0 ? c-1 : -1, cx < w-1 ? c+1 : -1, cy > 0 ? c-w : -1, cy < h-1 ? c+w : -1];
-        for (var n = 0; n < 4; n++) { var q2 = nb[n]; if (q2 < 0 || seen[q2]) continue; if (p[q2*4+3] < 24 || cdist(p, q2*4, med) < TOL) { seen[q2] = 1; qu[qt++] = q2; } }
+        for (var n = 0; n < 4; n++) {
+          var q2 = nb[n]; if (q2 < 0 || seen[q2] || !isBg[q2]) continue;
+          // inside the grown wall: only creep a few pixels (the fringe right next to the subject)
+          if (!wall[q2] && dep[c]) continue;           // a creeping fringe never opens into a new area
+          var d2 = wall[q2] ? dep[c] + 1 : 0;
+          if (d2 > 3) continue;
+          seen[q2] = 1; dep[q2] = d2; qu[qt++] = q2;
+        }
       }
     } else if (opts.force) {
       for (Y = 0; Y < h; Y++) for (X = 0; X < w; X++) { var ex = (X + .5 - w/2) / (w*.48), ey = (Y + .5 - h/2) / (h*.48); if (ex*ex + ey*ey > 1) p[(Y*w + X)*4+3] = 0; }
@@ -623,14 +640,17 @@ function makePiece(im, opts){
   var fr = opaque / (w*h);
   if (fr < (opts.minFill || 0.06) || (fr > 0.92 && !opts.force)) return null;
   var m = new Uint8Array(PW*PH);
-  for (i = 0; i < PW*PH; i++) m[i] = cnt[i] && on[i]/cnt[i] > 0.5 ? 1 : 0;
-  m = dilate(erode(m, PW, PH), PW, PH);
-  m = largest(m, PW, PH); if (!m) return null;
-  m = fillHoles(m, PW, PH);
+  // a cell counts when about a third of it is solid, so thin legs, tails and outlines are not lost
+  for (i = 0; i < PW*PH; i++) m[i] = cnt[i] && on[i]/cnt[i] > 0.3 ? 1 : 0;
+  m = erode(dilate(m, PW, PH), PW, PH);            // close tiny gaps (joins nearly-touching parts)
+  var parts = components(m, PW, PH); if (!parts.best) return null;
+  var body = new Uint8Array(PW*PH), show = new Uint8Array(PW*PH), minKeep = Math.max(3, parts.sizes[parts.best] * 0.01);
+  for (i = 0; i < PW*PH; i++) { var L = parts.lab[i]; if (!L) continue; if (L === parts.best) body[i] = 1; if (parts.sizes[L] >= minKeep) show[i] = 1; }
+  m = fillHoles(body, PW, PH);
   var area = 0; for (i = 0; i < m.length; i++) area += m[i];
   if (area < 40) return null;
-  // erase pixels outside the kept shape
-  var keep = dilate(m, PW, PH);
+  // erase only the specks: every real part of the picture stays (the body that collides is the biggest part)
+  var keep = dilate(show, PW, PH);
   for (Y = 0; Y < h; Y++) for (X = 0; X < w; X++) {
     var cj = (Math.min(gh-1, (Y/s)|0) + 1)*PW + Math.min(gw-1, (X/s)|0) + 1;
     if (!keep[cj]) p[(Y*w + X)*4+3] = 0;
@@ -648,6 +668,15 @@ function makePiece(im, opts){
 }
 function erode(m, W, H){ var o = new Uint8Array(m.length); for (var y = 1; y < H-1; y++) for (var x = 1; x < W-1; x++) { var i = y*W + x; if (!m[i]) continue; var ok = 1; for (var dy = -1; dy <= 1 && ok; dy++) for (var dx = -1; dx <= 1; dx++) if (!m[i + dy*W + dx]) { ok = 0; break; } o[i] = ok; } return o; }
 function dilate(m, W, H){ var o = new Uint8Array(m.length); for (var y = 1; y < H-1; y++) for (var x = 1; x < W-1; x++) { var i = y*W + x, v = 0; for (var dy = -1; dy <= 1 && !v; dy++) for (var dx = -1; dx <= 1; dx++) if (m[i + dy*W + dx]) { v = 1; break; } o[i] = v; } return o; }
+function components(m, W, H){
+  var lab = new Int32Array(m.length), sizes = [0], best = 0, id = 0, q = new Int32Array(m.length);
+  for (var s0 = 0; s0 < m.length; s0++) {
+    if (!m[s0] || lab[s0]) continue; id++; var qh = 0, qt = 0, n = 0; q[qt++] = s0; lab[s0] = id;
+    while (qh < qt) { var c = q[qh++]; n++; var nb = [c-1, c+1, c-W, c+W]; for (var k = 0; k < 4; k++) { var j = nb[k]; if (j >= 0 && j < m.length && m[j] && !lab[j]) { lab[j] = id; q[qt++] = j; } } }
+    sizes.push(n); if (!best || n > sizes[best]) best = id;
+  }
+  return {lab:lab, sizes:sizes, best:best};
+}
 function largest(m, W, H){
   var lab = new Int32Array(m.length), best = 0, bestN = 0, id = 0, q = new Int32Array(m.length);
   for (var s0 = 0; s0 < m.length; s0++) {
