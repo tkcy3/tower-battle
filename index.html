@@ -450,6 +450,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.15.2', d:'2026-11-29', items:['⏳ 積んだあと、タワーが本当に止まるまで次の番にならないようにしました（ゆっくりかたむいている間も待ちます）','⚖️ 次の人がねらっている間にタワーがくずれたときは、前に積んだ人の負けにしました']},
   {v:'0.15.1', d:'2026-11-29', items:['✂️ 画像の切りぬきを見なおしました。細い足・しっぽ・つの・はなれた部分（タイヤや紙ふぶきなど）が欠けにくくなりました','🤍 白い背景の画像で、まわりを線でかこまれた白い部分が消えにくくなりました']},
   {v:'0.15.0', d:'2026-11-28', items:['⏯️ とちゅうで画面を閉じても、つぎに開いたとき「つづきから」遊べるようになりました（ひとり・CPU・ネット対戦）','📶 ネット対戦でつながりが切れても、すぐにはおわらず、つなぎなおしを待つようにしました。もどってきたら、つづきから遊べます']},
   {v:'0.14.7', d:'2026-11-28', items:['📶 ネット対戦の通信量を減らしました。パーツが止まっている間は、ほとんど通信しません。ウィキメディアなどの絵も軽い形式で送ります']},
@@ -1110,6 +1111,7 @@ function fit(){ DPR = Math.min(2, window.devicePixelRatio || 1); CW = innerWidth
 fit(); addEventListener('resize', fit);
 var GROUND_Y = 0, STAGE_W = 320;
 var world = null, placed = [], byId = {}, cur = null, curX = 0, curAng = 0, angNow = 0, state = 'idle', turnP = 0, count = 0, topY = 0, idSeq = 0;
+var stillT = 0, stillRef = null;
 var camTop = -400, camTarget = -400, dropT = 0, still = 0, overT = 0, loser = -1, bag = [], hintOn = false, roundNo = 0, NET = null, MATCH = null;
 
 function shuffleBag(){ bag = POOL.map(function(_, i){ return i; }); for (var i = bag.length - 1; i > 0; i--) { var j = (Math.random() * (i+1)) | 0, t = bag[i]; bag[i] = bag[j]; bag[j] = t; } }
@@ -1249,7 +1251,7 @@ function doDrop(){
   addPhysics(cur); placed.push(cur);
   if (NET) send({t:'add', id:cur.plugin.id, pi:cur.plugin.pi, sc:cur.plugin.sc, x:curX, a:curAng});
   sfx('drop');
-  cur = null; state = 'drop'; dropT = 0; still = 0; hintOn = false; updHud();
+  cur = null; state = 'drop'; dropT = 0; still = 0; stillT = 0; stillRef = null; hintOn = false; updHud();
   if (TUT) { TUT.drops++; tutTick(); }
 }
 var NET_DROP = false;
@@ -1943,14 +1945,22 @@ function step(now){
       for (var q = 0; q < placed.length; q++) { var pb = placed[q]; if (!pb.body) continue; var pp = pb.body.getPosition(); pb.position.x = pp.x * PS; pb.position.y = pp.y * PS; pb.angle = pb.body.getAngle(); updBounds(pb); }
       for (var z = placed.length - 1; z >= 0; z--) if (bad(placed[z])) { if (placed[z].body) world.destroyBody(placed[z].body); delete byId[placed[z].plugin.id]; placed.splice(z, 1); }
       if (state === 'drop' || state === 'aim') {
-        for (var i = 0; i < placed.length; i++) { var b = placed[i]; if (b.position.y > GROUND_Y + 260 || Math.abs(b.position.x) > 600) { gameOver(turnP); break; } }
+        // a fall while the next player is still aiming comes from the previous drop: that player is the one who knocked it over
+        for (var i = 0; i < placed.length; i++) { var b = placed[i]; if (b.position.y > GROUND_Y + 260 || Math.abs(b.position.x) > 600) { gameOver(state === 'aim' && MODE !== 'solo' ? 1 - turnP : turnP); break; } }
       }
       if (state === 'drop') {
         dropT += dt;
-        var calm = placed.every(function(b){ var bd = b.body; return !bd || !bd.isAwake() || (bd.getLinearVelocity().length() * PS < 6 && Math.abs(bd.getAngularVelocity()) < 0.25); });
-        still = calm ? still + 1 : 0;
-        if (MODE === 'cpu' && !WOBBLE_SAID && dropT > 1.4 && still === 0) { WOBBLE_SAID = true; cpuTalk('wobble'); }
-        if (dropT > 0.5 && (still > 24 || dropT > 7)) { count++; if (MODE !== 'solo') turnP = 1 - turnP; newTurn(); }
+        // the turn passes only when the whole tower has really stopped: slow for 0.8 s in a row, and not creeping
+        // (a slow lean counts as moving: positions are compared with where the calm spell began)
+        var calm = placed.every(function(b){ var bd = b.body; return !bd || !bd.isAwake() || (bd.getLinearVelocity().length() * PS < 3 && Math.abs(bd.getAngularVelocity()) < 0.08); });
+        if (calm) {
+          if (!stillRef) { stillRef = {}; placed.forEach(function(b){ stillRef[b.plugin.id] = [b.position.x, b.position.y, b.angle]; }); }
+          var creep = placed.some(function(b){ var r = stillRef[b.plugin.id]; return r && (Math.hypot(b.position.x - r[0], b.position.y - r[1]) > 2.5 || Math.abs(b.angle - r[2]) > 0.04); });
+          if (creep) { stillT = 0; stillRef = null; } else stillT += dt;
+        } else { stillT = 0; stillRef = null; }
+        still = stillT > 0 ? still + 1 : 0;
+        if (MODE === 'cpu' && !WOBBLE_SAID && dropT > 1.4 && stillT === 0) { WOBBLE_SAID = true; cpuTalk('wobble'); }
+        if (dropT > 0.5 && (stillT > 0.8 || dropT > 12)) { count++; if (MODE !== 'solo') turnP = 1 - turnP; newTurn(); }
       }
       sendSnap();
     } else {
