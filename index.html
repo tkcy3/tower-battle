@@ -450,6 +450,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.0', d:'2026-11-29', items:['📶 ネット対戦を、専用の中継サーバー経由にしました。モバイル回線どうしでも つながるようになりました','🔁 つながりが切れても、自動でつなぎなおして つづきから遊べます']},
   {v:'0.15.4', d:'2026-11-29', items:['🖼️ ウィキメディアで、パーツに向かない画像（ポスター・版画・地図・スケッチ・本のページ・写真を四角く切っただけのもの など）を使わないようにしました']},
   {v:'0.15.3', d:'2026-11-29', items:['🧩 はなれた小さな部分（タイヤ・葉っぱ・紙ふぶきなど）も、ちゃんとぶつかるようにしました。小さなかけらも消さずに残します']},
   {v:'0.15.2', d:'2026-11-29', items:['⏳ 積んだあと、タワーが本当に止まるまで次の番にならないようにしました（ゆっくりかたむいている間も待ちます）','⚖️ 次の人がねらっている間にタワーがくずれたときは、前に積んだ人の負けにしました']},
@@ -1721,7 +1722,7 @@ function makeRoom(){
    (relay-worker/ in this repo, one "room" per room number) and it passes the messages along.
    Free plan, no card: if a daily free limit were ever reached it would just stop until the next day.
    When RELAY_URL is empty the old direct (PeerJS) line is used. */
-var RELAY_URL = '';
+var RELAY_URL = 'wss://tb-relay.edi-txt.workers.dev';
 function iceServers(){ return Promise.resolve(null); }
 function relayId(){
   var q = (location.search.match(/[?&]rid=(\w+)/) || [])[1]; if (q) return q;   // test windows that share one storage
