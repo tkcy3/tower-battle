@@ -1674,6 +1674,7 @@ function lineLost(){
 // guest: knock on the room again every few seconds
 function guestRetry(){
   if (!NET || NET.open || NET.leaving || NET.role !== 'guest') return;
+  if (NET.relayCh) return;   // the relay line dials again by itself and tells us when the host is back
   clearTimeout(NET.retryT); NET.retryT = setTimeout(guestRetry, 3000);
   if (FAKE) { if (NET.fakeCh) NET.fakeCh.raw.postMessage({to:'host', k:'join'}); return; }
   var peer = NET.peer;
@@ -1715,25 +1716,53 @@ function makeRoom(){
   hostOpen(null);
 }
 // open the room. fixedNo: coming back to the same room after the app was closed (the number may stay busy for a few seconds)
-/* ---------- relay (TURN): lets two phones on mobile networks reach each other ----------
-   Phone carriers hide phones behind shared addresses, so a direct line often can't be made.
-   Then the data goes through Cloudflare's relay. Our small helper (turn-worker/, on Cloudflare Workers)
-   hands out passwords that expire in a day; the real key never reaches the browser. Wi-Fi games still go direct. */
-var TURN_URL = '';
-var ICE_P = null;
-function iceServers(){
-  if (!TURN_URL || FAKE) return Promise.resolve(null);
-  if (ICE_P) return ICE_P;
-  ICE_P = Promise.race([
-    fetch(TURN_URL, {cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }),
-    new Promise(function(r){ setTimeout(function(){ r(null); }, 5000); })
-  ]).then(function(j){
-    var list = Array.isArray(j) ? j : (j && j.iceServers);
-    if (!Array.isArray(list) || !list.length) { ICE_P = null; return null; }
-    setTimeout(function(){ ICE_P = null; }, 6 * 3600e3);   // fetch fresh passwords now and then
-    return [{urls:'stun:stun.l.google.com:19302'}].concat(list);
-  }).catch(function(){ ICE_P = null; return null; });
-  return ICE_P;
+/* ---------- relay: net games go through our own little relay on Cloudflare Workers ----------
+   Phones on mobile networks can't reach each other directly, so both sides keep a WebSocket to the relay
+   (relay-worker/ in this repo, one "room" per room number) and it passes the messages along.
+   Free plan, no card: if a daily free limit were ever reached it would just stop until the next day.
+   When RELAY_URL is empty the old direct (PeerJS) line is used. */
+var RELAY_URL = '';
+function iceServers(){ return Promise.resolve(null); }
+function relayId(){
+  var q = (location.search.match(/[?&]rid=(\w+)/) || [])[1]; if (q) return q;   // test windows that share one storage
+  if (!S.rid) { S.rid = Math.random().toString(36).slice(2, 12); save(); }
+  return S.rid;
+}
+// looks like a PeerJS line to the rest of the game: send / on('open'|'data'|'close') / close
+function relayChannel(room, role){
+  var h = {}, ws = null, dead = false, peer = false, tries = 0;
+  var ch = {relay:true,
+    send:function(d){ if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(d)); } catch(e) {} } },
+    on:function(ev, f){ h[ev] = f; },
+    close:function(){ dead = true; clearInterval(ping); try { ws && ws.close(1000); } catch(e) {} },
+    // the line went quiet (a phone that lost signal can keep a dead line open for a long time): dial a fresh one
+    reset:function(){ if (dead) return; var old = ws; tries = 0; connect(); try { old && old.close(1000); } catch(e) {} }};
+  function up(){ peer = true; if (h.open) h.open(); }
+  function down(){ if (!peer) return; peer = false; if (h.close) h.close(); }
+  function connect(){
+    if (dead) return;
+    var me = ws = new WebSocket(RELAY_URL.replace(/\/$/, '').replace(/^http/, 'ws') + '/room/' + room + '?role=' + role + '&id=' + relayId());
+    me.onopen = function(){ tries = 0; };
+    me.onmessage = function(e){
+      if (me !== ws) return;
+      var m; try { m = JSON.parse(e.data); } catch(_) { return; }
+      if (m.t === '_hello') { if (h.ready) h.ready(); if (m.peer) up(); return; }
+      if (m.t === '_peer') { if (m.on) up(); else down(); return; }
+      if (m.t === '_busy') { dead = true; if (h.busy) h.busy(); return; }
+      if (m.t === 'full' && !peer) { dead = true; if (h.full) h.full(); return; }
+      if (m.t === '_pong') return;
+      if (h.data) h.data(m);
+    };
+    me.onclose = function(e){
+      if (me !== ws || dead) return;
+      down();
+      if (e.code === 4001 || e.code === 4000) { dead = e.code === 4001; return; }
+      setTimeout(connect, Math.min(5000, 700 * ++tries));   // our own line dropped: dial again
+    };
+  }
+  var ping = setInterval(function(){ if (ws && ws.readyState === 1) { try { ws.send('{"t":"_ping"}'); } catch(e) {} } }, 20000);
+  connect();
+  return ch;
 }
 function peerOpts(ice){ return ice ? {config:{iceServers:ice}} : undefined; }
 function hostOpen(fixedNo){
@@ -1746,6 +1775,17 @@ function hostOpen(fixedNo){
       ch.on('join', function(){ ch.raw.postMessage({to:'guest', k:'hi'}); acceptConn(ch); });
       if (fixedNo) ch.raw.postMessage({to:'guest', k:'hi'});   // wake a guest who is waiting for us
       roomReady(no); return;
+    }
+    if (RELAY_URL) {
+      var rc = relayChannel(no, 'host'); NET.peer = {destroy:function(){ rc.close(); }};
+      rc.on('ready', function(){ roomReady(no); });
+      rc.on('busy', function(){
+        if (!NET || NET.leaving) return;
+        if (fixedNo) { if (++tries < 20) setTimeout(attempt, 2000); else netWaitText('部屋 ' + fixedNo + ' をひらけなかったよ'); }
+        else if (++tries < 8) attempt();
+      });
+      rc.on('open', function(){ if (NET && !NET.leaving) acceptConn(rc); });
+      return;
     }
     var my = NET;
     iceServers().then(function(ice){ if (NET === my && !NET.leaving) hostPeer(no, ice); });
@@ -1823,6 +1863,13 @@ function joinRoom(){
   guestConnect();
 }
 function guestConnect(){
+  if (RELAY_URL && !FAKE) {
+    var rc = relayChannel(NET.room, 'guest'); NET.relayCh = rc; NET.peer = {destroy:function(){ rc.close(); }};
+    rc.on('open', function(){ if (NET && NET.relayCh === rc && !NET.open) guestOpened(rc); });
+    rc.on('full', function(){ if (NET && NET.relayCh === rc) { toast('その部屋はいっぱいだよ'); netClose(false); NET = null; MATCH = null; setNetClass(); show('home'); } });
+    if (!MATCH) setTimeout(function(){ if (NET && NET.relayCh === rc && !NET.open && !MATCH) { toast('部屋が見つからないよ'); netClose(false); NET = null; setNetClass(); show('home'); } }, 9000);
+    return;
+  }
   if (FAKE) {
     var ch = fakeChannel(NET.room, 'guest'); NET.fakeCh = ch; NET.peer = {destroy:function(){ ch.close(); }};
     ch.on('open', function(){ if (NET && !NET.open) guestOpened(ch); });
@@ -2002,7 +2049,7 @@ function sendSnap(){
 setInterval(function(){
   if (!NET || NET.leaving) return;
   if (NET.open) send({t:'p'});
-  if (NET.open && MATCH && NET.lastRx && Date.now() - NET.lastRx > 10000) lineLost();
+  if (NET.open && MATCH && NET.lastRx && Date.now() - NET.lastRx > 10000) { if (NET.conn && NET.conn.reset) NET.conn.reset(); lineLost(); }
 }, 3000);
 
 /* ---------- loop ---------- */
