@@ -450,6 +450,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.1', d:'2026-11-29', items:['🛰️ ウィキメディアで、衛星写真・グラフ・写真をならべた画像・四角い写真など、パーツに向かない画像をさらにはじくようにしました']},
   {v:'0.16.0', d:'2026-11-29', items:['📶 ネット対戦を、専用の中継サーバー経由にしました。モバイル回線どうしでも つながるようになりました','🔁 つながりが切れても、自動でつなぎなおして つづきから遊べます']},
   {v:'0.15.4', d:'2026-11-29', items:['🖼️ ウィキメディアで、パーツに向かない画像（ポスター・版画・地図・スケッチ・本のページ・写真を四角く切っただけのもの など）を使わないようにしました']},
   {v:'0.15.3', d:'2026-11-29', items:['🧩 はなれた小さな部分（タイヤ・葉っぱ・紙ふぶきなど）も、ちゃんとぶつかるようにしました。小さなかけらも消さずに残します']},
@@ -651,12 +652,20 @@ function makePiece(im, opts){
   m = erode(dilate(m, PW, PH), PW, PH);            // close tiny gaps (joins nearly-touching parts)
   var parts = components(m, PW, PH); if (!parts.best) return null;
   // lots of crumbs = the background didn't come off cleanly (old prints, maps, textured paper)
-  if (!opts.force) { var crumbs = parts.sizes.length - 2; if (crumbs > 8) return null; }
+  if (!opts.force) {
+    var crumbs = parts.sizes.length - 2; if (crumbs > 8) return null;
+    // a few big pieces scattered apart (islands on a satellite photo, a page of pictures) is not one thing
+    var rest = 0; for (var L1 = 1; L1 < parts.sizes.length; L1++) if (L1 !== parts.best) rest += parts.sizes[L1];
+    if (rest > parts.sizes[parts.best] * 0.35) return null;
+  }
   var body = new Uint8Array(PW*PH), show = new Uint8Array(PW*PH), minKeep = 2;
   for (i = 0; i < PW*PH; i++) { var L = parts.lab[i]; if (!L) continue; if (L === parts.best) body[i] = 1; if (parts.sizes[L] >= minKeep) show[i] = 1; }
   m = fillHoles(body, PW, PH);
-  var area = 0; for (i = 0; i < m.length; i++) area += m[i];
+  var area = 0, bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
+  for (i = 0; i < m.length; i++) if (m[i]) { area++; var cx2 = i % PW, cy2 = (i / PW) | 0; if (cx2 < bx0) bx0 = cx2; if (cx2 > bx1) bx1 = cx2; if (cy2 < by0) by0 = cy2; if (cy2 > by1) by1 = cy2; }
   if (area < 40) return null;
+  // a near-perfect rectangle is a photo, a card or a page, not a thing to stack
+  if (!opts.force && area / ((bx1 - bx0 + 1) * (by1 - by0 + 1)) > 0.93) return null;
   // erase only the specks: every real part of the picture stays (the body that collides is the biggest part)
   var keep = dilate(show, PW, PH);
   for (Y = 0; Y < h; Y++) for (X = 0; X < w; X++) {
@@ -765,8 +774,8 @@ function makeBlob(n){
 
 /* ---------- search (Wikimedia Commons) ---------- */
 // pictures filed under these kinds of categories are not "a thing to stack": posters, prints, maps, drawings, book pages…
-var BADCAT = /(posters|logos|maps\b|stamps|coats of arms|flags|diagrams|engravings|woodcuts|woodblock|ukiyo-e|prints\b|lithographs|etchings|drawings|sketches|line art|cartoons|comics|film|movie|album covers|book|scans|pages|manuscripts|paintings|artworks|signs\b|icons|pictograms|heraldry|typography|advertisements|postcards|text\b|calligraphy|illustrations from)/i;
-var BAD = /map|diagram|chart|logo|icon|flag|graph|plan\b|sign|text|screenshot|coat.of.arms|svg|seal|emblem|symbol|stamp|poster|drawing|sketch|cartoon|clipart|silhouette|pictogram|blueprint|schema|scheme|location|locator|route|timeline|banner|button|font/i;
+var BADCAT = /(satellite|from space|international space station|\biss\b|landsat|aerial|orthophoto|collages?|montages?|plots\b|visuali[sz]ations?|renders?\b|computer-generated|\bcgi\b|mathematical|graphs\b|charts\b|posters|logos|maps\b|stamps|coats of arms|flags|diagrams|engravings|woodcuts|woodblock|ukiyo-e|prints\b|lithographs|etchings|drawings|sketches|line art|cartoons|comics|film|movie|album covers|book|scans|pages|manuscripts|paintings|artworks|signs\b|icons|pictograms|heraldry|typography|advertisements|postcards|text\b|calligraphy|illustrations from)/i;
+var BAD = /satellite|landsat|modis|aerial|collage|montage|plot|render|simulation|visuali[sz]ation|map|diagram|chart|logo|icon|flag|graph|plan\b|sign|text|screenshot|coat.of.arms|svg|seal|emblem|symbol|stamp|poster|drawing|sketch|cartoon|clipart|silhouette|pictogram|blueprint|schema|scheme|location|locator|route|timeline|banner|button|font/i;
 var job = 0, POOL = [], CREDITS = [], TARGET = 10, TOPIC = '', SEEN = {topic:'', titles:{}};
 function api(url){ return fetch(url).then(function(r){ if (!r.ok) throw r.status; return r.json(); }); }
 function toEnglish(q){
