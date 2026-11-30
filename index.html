@@ -229,6 +229,22 @@ body.tut #altB{top:calc(env(safe-area-inset-top) + 200px)}
 body.tutDrop #drop{animation:dpulse 1s ease infinite}
 @keyframes dpulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,190,80,.7)}50%{transform:scale(1.05);box-shadow:0 0 0 12px rgba(255,190,80,0)}}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 96px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:14px;font-size:15px;max-width:90vw;text-align:center;transition:opacity .4s;pointer-events:none;z-index:50}
+/* short screens: the topic panel (with the chat chips under it) fits without scrolling */
+@media (max-height:700px){
+  #pick,#waitL,#toss{gap:8px}
+  #pick .card{padding:12px;gap:9px}
+  #pickSlot #topicBlock{gap:9px!important}
+  #pickSlot .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+  #pickSlot .chips::-webkit-scrollbar{display:none}
+  #pickSlot .chips>*{flex:none}
+  #pick .big{padding:11px 0;font-size:20px}
+  #pick .link{padding-top:2px;padding-bottom:2px}
+}
+@media (max-height:600px){
+  .layer{padding-top:calc(env(safe-area-inset-top) + 4px)}
+  #pickTx{font-size:17px}
+  #pick .card{gap:7px}
+}
 </style>
 </head>
 <body>
@@ -547,6 +563,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.9', d:'2026-11-30', items:['📐 縦が短い画面でも、お題をきめる画面がスクロールなしで収まるようにしました（お題の候補は横にすべらせて選べます）']},
   {v:'0.16.8', d:'2026-11-30', items:['📶 オフラインのときは「なかまたち」だけで遊ぶ形にして、画像のためこみをやめました']},
   {v:'0.16.7', d:'2026-11-30', items:['📶 電波がなくても遊べるようにしました。オフラインのときは「なかまたち」だけで遊べます（ネット対戦はつながっているときだけ）。オフライン中のプレイ記録は、つながったときに送ります']},
   {v:'0.16.6', d:'2026-11-30', items:['📝 プレイ記録の送信の同意に「ホーム画面に追加して遊んでいるか」を加え、内容を確かめ直していただくようにしました']},
