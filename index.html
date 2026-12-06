@@ -107,7 +107,7 @@ input.tx:focus{border-color:var(--p1)}
 #pName small{font-size:11px;font-weight:700;color:var(--muted);margin-left:6px}
 body.cel #pName,body.result #pName{visibility:hidden}
 #quit{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;width:46px;height:46px;font-size:20px;padding:0;z-index:6}
-#roomTag{position:fixed;top:calc(env(safe-area-inset-top) + 14px);right:10px;font-size:13px;padding:5px 10px;border-radius:999px;background:var(--panel);border:2px solid var(--line);z-index:6;display:flex;align-items:center;gap:5px}
+#roomTag{position:fixed;top:calc(env(safe-area-inset-top) + 64px);right:10px;font-size:13px;padding:5px 10px;border-radius:999px;background:var(--panel);border:2px solid var(--line);z-index:6;display:flex;align-items:center;gap:5px}
 #roomTag i{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block}
 #ctrl{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;justify-content:center;padding:0 14px calc(env(safe-area-inset-bottom) + 14px);z-index:6}
 #ctrl button{height:72px;font-size:22px;font-weight:900;border-width:3px}
@@ -176,6 +176,14 @@ body.social #res{justify-content:flex-start;padding-top:calc(env(safe-area-inset
 .topBtn{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:46px;height:46px;padding:0;font-size:22px}
 #gSet{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:10px;width:46px;height:46px;font-size:20px;padding:0;z-index:6}
 body:not(.play) #gSet{display:none}
+/* プレイ中のメニュー(LAPIS・PHOTONなどと同じ形): 右上の☰にまとめる。✕と⚙はメニューの中へ */
+#quit,#gSet{display:none!important}
+#gMenu{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:46px;height:46px;font-size:22px;padding:0;z-index:6}
+body:not(.play) #gMenu{display:none}
+body.cel #gMenu{visibility:hidden}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:4px 0 2px}
+.mtile{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;font-size:18px;font-weight:800}
+.mtile.danger{color:#c44;border-color:#e3a5a5}
 .ov{position:fixed;inset:0;background:rgba(59,74,84,.5);display:flex;align-items:flex-end;justify-content:center;z-index:45}
 .sheet{width:100%;max-width:480px;max-height:88vh;overflow-y:auto;background:var(--panel);border-radius:26px 26px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:6px}
 .sheet h2{margin:0 0 6px;text-align:center;font-size:21px;font-weight:900}
@@ -255,6 +263,7 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
 <div id="hud"><div id="turn">あかの番</div><div id="tally"></div><div id="pName"></div></div>
 <button id="quit" aria-label="やめる">✕</button>
 <button id="gSet" aria-label="設定">⚙</button>
+<button id="gMenu" aria-label="メニュー">☰</button>
 <div id="roomTag"><i></i><span id="roomTagNo">部屋</span></div>
 <div id="ctrl">
   <button id="drop" aria-label="おとす">おとす ▼</button>
@@ -344,6 +353,7 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
     <button class="sub" id="credClose">とじる</button>
   </div>
 </div>
+<div class="ov hidden" id="menuOv"><div class="sheet" id="menuSheet"></div></div>
 <div class="ov hidden" id="setOv"><div class="sheet">
   <h2>⚙ 設定</h2>
   <div class="srow"><span>BGM</span><div class="sg" id="sB"><button data-v="0">OFF</button><button data-v="1">小</button><button data-v="2">中</button><button data-v="3">大</button></div></div>
@@ -565,6 +575,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.13', d:'2026-12-07', items:['☰ あそんでいるときの ✕ と ⚙ を、右上の☰メニューにまとめました（せってい・やめる）。やめるときは、たしかめてから やめます']},
   {v:'0.16.12', d:'2026-12-07', items:['🎵 BGMを大きくしました。ほかのゲームとおなじくらいの音量になります（小・中・大それぞれ）']},
   {v:'0.16.11', d:'2026-12-06', items:['🎵 せってい⚙のとなりに♪ボタンをおきました。1かいおすとBGMだけきえて、もう1かいでもとの音量にもどります（ポッドキャストなどを聞きながらあそぶときに）']},
   {v:'0.16.10', d:'2026-12-06', items:['🎵 BGMを、しゃろうさんへのリスペクトをこめて つくりなおしました（メロディはそのまま）。かわいい Future Bass ふうの和音と、やわらかい4つ打ち・指パッチン。2しゅうめは、歌うようなリードがメロディにかさなります','🎼 せっていの「きょく」で、もとの曲にもきりかえられます']},
@@ -2597,7 +2608,7 @@ function showCredits(){
 function verUnseen(){ if (S.seenVer === VERSION) return false; if (!S.seenVer && !S.topic) { S.seenVer = VERSION; save(); return false; } return true; }
 function refreshVer(){ var b = $('ver'), nw = verUnseen(); b.textContent = 'v' + VERSION + (nw ? ' ・ 更新内容を見る' : ''); b.classList.toggle('new', nw); }
 function segOn(id, v){ Array.prototype.forEach.call($(id).children, function(b){ b.classList.toggle('on', +b.dataset.v === +v); }); }
-function openSet(){ ac(); segOn('sB', SET.bgm); segOn('sM', SET.bgmOld ? 1 : 0); segOn('sS', SET.se); segOn('sV', SET.vib); $('sVer').textContent = VERSION; $('sLogRow').classList.toggle('hidden', !canShare()); segOn('sL', shareOn() ? 1 : 0); $('sNew').classList.toggle('hidden', !verUnseen()); xArm = 0; $('sX').textContent = 'リセット'; $('setOv').classList.remove('hidden'); }
+function openSet(){ MENU_RET = false; ac(); segOn('sB', SET.bgm); segOn('sM', SET.bgmOld ? 1 : 0); segOn('sS', SET.se); segOn('sV', SET.vib); $('sVer').textContent = VERSION; $('sLogRow').classList.toggle('hidden', !canShare()); segOn('sL', shareOn() ? 1 : 0); $('sNew').classList.toggle('hidden', !verUnseen()); xArm = 0; $('sX').textContent = 'リセット'; $('setOv').classList.remove('hidden'); }
 function chgByDay(){ // updates of the same day are shown together, newest first
   var out = [];
   CHANGELOG.forEach(function(c){
@@ -2623,7 +2634,7 @@ function openChg(){
 var BGM1 = {on:function(){ return !!SET.bgm; },
   toggle:function(){ if (SET.bgm) { SET.bgmLast = SET.bgm; SET.bgm = 0; } else SET.bgm = SET.bgmLast || 2; save(); ac(); bgmApply(); },
   place:function(mk){ var s = $('setBtn'); if (s) s.parentNode.insertBefore(mk('topBtn', 'right:64px', s, 'flex'), s);
-    var g = $('gSet'); if (g) g.parentNode.insertBefore(mk('', 'position:fixed;top:calc(env(safe-area-inset-top) + 118px);left:10px;width:46px;height:46px;padding:0;z-index:6', g, 'flex'), g); }};
+    var g = $('gMenu'); if (g) g.parentNode.insertBefore(mk('', 'position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:64px;width:46px;height:46px;padding:0;z-index:6', g, 'flex'), g); }};
 
 /* ---------- BGMワンタップ(5本共通): メニュー・設定ボタンのすぐ左の♪。押すとBGMだけ消える／もう一度で戻る(音量は覚えておく) ---------- */
 (function(){
@@ -2637,7 +2648,27 @@ var BGM1 = {on:function(){ return !!SET.bgm; },
   BGM1.place(mk);sync();setInterval(sync,400);
 })();
 $('setBtn').onclick = openSet; $('gSet').onclick = openSet;
-$('sC').onclick = function(){ $('setOv').classList.add('hidden'); };
+$('sC').onclick = function(){ $('setOv').classList.add('hidden'); if (MENU_RET) { MENU_RET = false; openMenu(); } };
+/* ---------- プレイ中のメニュー(LAPIS・PHOTON・Dungeon Chainと同じ形: タイル → やめる → いちばん下にとじる) ---------- */
+var MENU_RET = false;   // 設定をメニューから開いたときは、とじるとメニューにもどる
+function openMenu(){
+  var net = !!NET;
+  $('menuSheet').innerHTML = '<h2>☰ メニュー</h2><div class="mgrid"><button class="mtile" id="mSet">⚙ せってい</button></div>' +
+    '<button class="mtile danger" id="mQuit" style="margin-top:12px">🏳️ ' + (TUT ? 'れんしゅうをやめる' : net ? 'へやから出る' : 'やめる') + '</button>' +
+    '<button class="sub" id="mClose" style="max-width:none">✕ とじる</button>';
+  $('menuOv').classList.remove('hidden');
+  $('mSet').onclick = function(){ $('menuOv').classList.add('hidden'); openSet(); MENU_RET = true; };
+  $('mClose').onclick = function(){ $('menuOv').classList.add('hidden'); };
+  $('mQuit').onclick = function(){
+    if (TUT) { $('menuOv').classList.add('hidden'); leave(); return; }
+    $('menuSheet').innerHTML = '<h2>' + (net ? 'へやから出る？' : 'やめる？') + '</h2><p style="text-align:center;margin:0 0 8px">' + (net ? 'この対戦はここでおわりになります' : 'このゲームはここでおわりになります') + '</p>' +
+      '<button class="sub" id="qN" style="max-width:none">つづける</button><button class="mtile danger" id="qY">' + (net ? '出る' : 'やめる') + '</button>';
+    $('qN').onclick = openMenu;
+    $('qY').onclick = function(){ $('menuOv').classList.add('hidden'); leave(); };
+  };
+}
+$('gMenu').onclick = function(){ ac(); openMenu(); };
+$('menuOv').addEventListener('click', function(e){ if (e.target === this) this.classList.add('hidden'); });
 $('sU').onclick = function(){ openChg(); };
 $('sL').addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return; var on = b.dataset.v === '1';
