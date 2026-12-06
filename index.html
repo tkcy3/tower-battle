@@ -194,7 +194,7 @@ body:not(.play) #gSet{display:none}
 .chg h3{font-size:16px;margin:12px 0 4px;color:var(--accentd)}
 .chg ul{margin:0;padding-left:20px;font-size:15px;font-weight:500;line-height:1.7}
 .chg details{margin:0 0 4px}
-.chg summary{font-size:15px;font-weight:700;color:var(--muted);padding:8px 0;cursor:pointer}
+.chg summary{font-size:15px;color:var(--muted);padding:8px 0;cursor:pointer}
 #ver.new{color:var(--p0d);text-decoration:none;font-weight:900}
 #altB{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 118px);transform:translate(-50%,-10px) scale(.6);background:rgba(255,253,247,.95);color:var(--ink);border:3px solid var(--accent);padding:8px 18px;border-radius:999px;font-size:19px;font-weight:900;white-space:nowrap;opacity:0;pointer-events:none;z-index:40;box-shadow:0 4px 0 rgba(59,74,84,.12)}
 #altB.on{animation:altPop 2.6s ease forwards}
@@ -2609,8 +2609,8 @@ function chgByDay(){ // updates of the same day are shown together, newest first
 function openChg(){
   S.seenVer = VERSION; save(); refreshVer();
   // same as KROPKI / Dungeon Chain / LAPIS: only the newest update is open, earlier ones fold up by day
-  var top = CHANGELOG[0];
-  var days = chgByDay().map(function(g){ return {d:g.d, items:g.items.filter(function(x){ return top.items.indexOf(x) < 0; })}; }).filter(function(g){ return g.items.length; });
+  // 6本共通の見せ方: 日付ごとにまとめ、いちばん新しい日はぜんぶ開いて、それより前の日はたたむ
+  var days = chgByDay(), top = days.shift();
   var ul = function(items){ return '<ul>' + items.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
   var dt = function(d){ return d.slice(5).replace('-', '/'); };
   $('chgVer').textContent = 'v' + VERSION;
