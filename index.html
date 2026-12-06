@@ -347,6 +347,7 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
 <div class="ov hidden" id="setOv"><div class="sheet">
   <h2>⚙ 設定</h2>
   <div class="srow"><span>BGM</span><div class="sg" id="sB"><button data-v="0">OFF</button><button data-v="1">小</button><button data-v="2">中</button><button data-v="3">大</button></div></div>
+  <div class="srow"><span>きょく</span><div class="sg" id="sM"><button data-v="0">しゃろう風</button><button data-v="1">もとの曲</button></div></div>
   <div class="srow"><span>効果音</span><div class="sg" id="sS"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow"><span>振動</span><div class="sg" id="sV"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow hidden" id="sLogRow"><span>プレイ記録を送る<small><button id="sI" style="background:none;border:0;padding:4px 0;font:inherit;color:inherit;text-decoration:underline">送信内容について ›</button></small></span><div class="sg" id="sL"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
@@ -563,6 +564,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.10', d:'2026-12-06', items:['🎵 BGMを、しゃろうさんへのリスペクトをこめて つくりなおしました（メロディはそのまま）。かわいい Future Bass ふうの和音と、やわらかい4つ打ち・指パッチン。2しゅうめは、歌うようなリードがメロディにかさなります','🎼 せっていの「きょく」で、もとの曲にもきりかえられます']},
   {v:'0.16.9', d:'2026-11-30', items:['📐 縦が短い画面でも、お題をきめる画面がスクロールなしで収まるようにしました（お題の候補は横にすべらせて選べます）']},
   {v:'0.16.8', d:'2026-11-30', items:['📶 オフラインのときは「なかまたち」だけで遊ぶ形にして、画像のためこみをやめました']},
   {v:'0.16.7', d:'2026-11-30', items:['📶 電波がなくても遊べるようにしました。オフラインのときは「なかまたち」だけで遊べます（ネット対戦はつながっているときだけ）。オフライン中のプレイ記録は、つながったときに送ります']},
@@ -2592,7 +2594,7 @@ function showCredits(){
 function verUnseen(){ if (S.seenVer === VERSION) return false; if (!S.seenVer && !S.topic) { S.seenVer = VERSION; save(); return false; } return true; }
 function refreshVer(){ var b = $('ver'), nw = verUnseen(); b.textContent = 'v' + VERSION + (nw ? ' ・ 更新内容を見る' : ''); b.classList.toggle('new', nw); }
 function segOn(id, v){ Array.prototype.forEach.call($(id).children, function(b){ b.classList.toggle('on', +b.dataset.v === +v); }); }
-function openSet(){ ac(); segOn('sB', SET.bgm); segOn('sS', SET.se); segOn('sV', SET.vib); $('sVer').textContent = VERSION; $('sLogRow').classList.toggle('hidden', !canShare()); segOn('sL', shareOn() ? 1 : 0); $('sNew').classList.toggle('hidden', !verUnseen()); xArm = 0; $('sX').textContent = 'リセット'; $('setOv').classList.remove('hidden'); }
+function openSet(){ ac(); segOn('sB', SET.bgm); segOn('sM', SET.bgmOld ? 1 : 0); segOn('sS', SET.se); segOn('sV', SET.vib); $('sVer').textContent = VERSION; $('sLogRow').classList.toggle('hidden', !canShare()); segOn('sL', shareOn() ? 1 : 0); $('sNew').classList.toggle('hidden', !verUnseen()); xArm = 0; $('sX').textContent = 'リセット'; $('setOv').classList.remove('hidden'); }
 function chgByDay(){ // updates of the same day are shown together, newest first
   var out = [];
   CHANGELOG.forEach(function(c){
@@ -2630,6 +2632,7 @@ $('chgC').onclick = function(){ $('chgOv').classList.add('hidden'); if (!$('setO
 $('setOv').addEventListener('click', function(e){ if (e.target === this) this.classList.add('hidden'); });
 $('chgOv').addEventListener('click', function(e){ if (e.target === this) this.classList.add('hidden'); });
 $('sB').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.bgm = +b.dataset.v; save(); segOn('sB', SET.bgm); ac(); bgmApply(); };
+$('sM').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.bgmOld = +b.dataset.v; save(); segOn('sM', SET.bgmOld); if (AC) { AU.step = 0; AU.loop = 0; AU.next = AC.currentTime + 0.12; } };
 $('sS').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.se = +b.dataset.v; save(); segOn('sS', SET.se); sfx('tap'); };
 $('sV').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.vib = +b.dataset.v; save(); segOn('sV', SET.vib); vib(30); };
 var xArm = 0;
@@ -2663,29 +2666,75 @@ function noise(t, d, peak, freq, q, dest){
 function mallet(m, t, vol, dest){ var f = mtof(m); osc('sine', f, t, 0.004, vol, 0.42, dest); osc('sine', f * 4, t, 0.002, vol * 0.16, 0.08, dest); osc('triangle', f * 2, t, 0.003, vol * 0.12, 0.16, dest); }
 
 // BGM: an original, gentle loop in F major, 96 bpm, 8 bars (about 20 seconds)
+// しゃろうさんリスペクト版: メロディは元のまま。かわいい Future Bass の作りに寄せて、
+// 和音は IV(B♭M9)から始まる 9th・13th の響き、8小節目は I → I7 で IV へ戻る。跳ねない8分(イーブン)で、
+// やわらかい4つ打ちと指パッチン、キックに合わせて和音がふくらむ(サイドチェイン)、
+// 2周目はしゃくり上げとビブラートのある「歌う」チップ風リードがメロディを重ねる
 var BGM_VOL = [0, 0.22, 0.42, 0.7], BGM_STEP = 60 / 96 / 2;
-var BGM_CH = [[41, [65, 69, 72]], [38, [62, 65, 69]], [46, [62, 65, 70]], [48, [64, 67, 72]], [41, [65, 69, 72]], [45, [64, 69, 72]], [46, [62, 65, 70]], [48, [64, 67, 72]]];
+// [[position, bass, voicing], ...] per bar
+var BGM_CH = [
+  [[0, 46, [57, 60, 62, 65]]],                              // B♭M9
+  [[0, 46, [58, 62, 64, 67]], [4, 45, [55, 60, 64, 67]]],   // C9/B♭ → Am7
+  [[0, 38, [53, 57, 60, 64]]],                              // Dm9
+  [[0, 43, [58, 62, 65, 69]], [4, 48, [58, 62, 64, 69]]],   // Gm9 → C13
+  [[0, 46, [57, 60, 62, 65]]],                              // B♭M9
+  [[0, 45, [55, 60, 64, 67]], [6, 50, [54, 57, 60, 63]]],   // Am7 → D7(♭9)
+  [[0, 43, [58, 62, 65, 69]], [4, 48, [58, 62, 64, 69]]],   // Gm9 → C13
+  [[0, 41, [57, 60, 64, 67]], [4, 41, [57, 60, 63, 67]]]    // FM9 → F9
+];
 var BGM_MEL = [[69,0,72,0,74,72,69,0],[74,0,72,69,67,0,69,0],[65,0,67,69,72,0,74,0],[72,0,0,69,67,0,0,0],[69,72,74,0,77,0,74,72],[72,0,69,0,67,69,0,0],[74,0,72,0,69,67,65,0],[67,0,69,0,67,0,0,0]];
-function bgmOut(){ if (!AU.out) { AU.out = AC.createGain(); AU.out.gain.value = BGM_VOL[SET.bgm] || 0; var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; AU.out.connect(lp); lp.connect(AC.destination); } return AU.out; }
+function bgmOut(){ if (!AU.out) { AU.out = AC.createGain(); AU.out.gain.value = BGM_VOL[SET.bgm] || 0; var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200; AU.out.connect(lp); lp.connect(AC.destination);
+  AU.pump = AC.createGain(); AU.pump.gain.value = 1; AU.pump.connect(AU.out); } return AU.out; }
 function bgmApply(){
   if (!AC) return;
   bgmOut().gain.setTargetAtTime(BGM_VOL[SET.bgm] || 0.0001, AC.currentTime, 0.15);
-  if (SET.bgm && !AU.timer) { AU.next = AC.currentTime + 0.12; AU.step = 0; AU.timer = setInterval(bgmTick, 60); }
+  if (SET.bgm && !AU.timer) { AU.next = AC.currentTime + 0.12; AU.step = 0; AU.loop = 0; AU.timer = setInterval(bgmTick, 60); }
   if (!SET.bgm && AU.timer) { clearInterval(AU.timer); AU.timer = null; }
 }
 function duck(level, sec){ if (!AC || !AU.out) return; var g = AU.out.gain, now = AC.currentTime, v = BGM_VOL[SET.bgm] || 0.0001; g.cancelScheduledValues(now); g.setTargetAtTime(Math.max(0.0001, v * level), now, 0.1); g.setTargetAtTime(v, now + sec, 0.6); }
 function bgmTick(){
   if (!AC || AC.state !== 'running') return;
   if (AU.next < AC.currentTime - 0.5) AU.next = AC.currentTime + 0.05;
-  while (AU.next < AC.currentTime + 0.3) { bgmStep(AU.step, AU.next); AU.step = (AU.step + 1) % 64; AU.next += BGM_STEP; }
+  while (AU.next < AC.currentTime + 0.3) { (SET.bgmOld ? bgmStepOld : bgmStep)(AU.step, AU.next); AU.step = (AU.step + 1) % 64; if (!AU.step) AU.loop = (AU.loop || 0) + 1; AU.next += BGM_STEP; }
 }
-function bgmStep(i, t){
-  var out = bgmOut(), bar = i >> 3, pos = i & 7, ch = BGM_CH[bar], m = BGM_MEL[bar][pos];
+// soft pluck chord: square + triangle through a closing filter (kawaii future-bass stab)
+function pluckCh(v, t0, vol, dest){ v.forEach(function(m, k){ var t = t0 + k * 0.008, f = mtof(m), o = AC.createOscillator(), o2 = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain();
+  o.type = 'square'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 1.004; lp.type = 'lowpass'; lp.Q.value = 2;
+  lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(600, t + 0.22);
+  env(g, t, 0.006, vol, 0.34); o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(dest);
+  [o, o2].forEach(function(x){ x.start(t); x.stop(t + 0.45); }); }); }
+// "singing" chip lead: scoops up into the note, vibrato blooms when it is held
+function chipSing(m, t, d, vol, dest){ var f = mtof(m), o = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain(), v = AC.createOscillator(), vg = AC.createGain();
+  o.type = 'square'; o.frequency.value = f; o.detune.setValueAtTime(-90, t); o.detune.linearRampToValueAtTime(0, t + 0.06);
+  v.frequency.value = 5.8; vg.gain.setValueAtTime(0, t); vg.gain.setValueAtTime(0, t + 0.15); vg.gain.linearRampToValueAtTime(18, t + 0.35); v.connect(vg); vg.connect(o.detune);
+  lp.type = 'lowpass'; lp.frequency.value = 2400; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(lp); lp.connect(g); g.connect(dest); [o, v].forEach(function(x){ x.start(t); x.stop(t + d + 0.05); }); }
+function snap(t, dest){ noise(t, 0.05, 0.05, 2600, 2.2, dest); noise(t, 0.012, 0.03, 5200, 1, dest); }
+// the original music (choosable in the settings): the gentle loop as it was before
+var BGM_CH0 = [[41, [65, 69, 72]], [38, [62, 65, 69]], [46, [62, 65, 70]], [48, [64, 67, 72]], [41, [65, 69, 72]], [45, [64, 69, 72]], [46, [62, 65, 70]], [48, [64, 67, 72]]];
+function bgmStepOld(i, t){
+  var out = bgmOut(), bar = i >> 3, pos = i & 7, ch = BGM_CH0[bar], m = BGM_MEL[bar][pos];
   if (pos === 0 || pos === 4) osc('triangle', mtof(ch[0] - (pos ? 0 : 12) + (pos ? 7 : 12)), t, 0.01, 0.13, 0.5, out);
   if (pos === 2 || pos === 6) ch[1].forEach(function(n, k){ osc('triangle', mtof(n - 12), t + k * 0.012, 0.01, 0.035, 0.32, out); });
   if (pos === 0) ch[1].forEach(function(n){ osc('sine', mtof(n), t, 0.25, 0.018, BGM_STEP * 7, out); });
   if (m) mallet(m, t, 0.1, out);
   if (pos & 1) noise(t, 0.04, 0.012, 7000, 0.7, out);
+}
+function bgmStep(i, t){
+  var out = bgmOut(), bar = i >> 3, pos = i & 7, c = BGM_CH[bar], cur = c[0], m = BGM_MEL[bar][pos], lp2 = (AU.loop || 0) % 2 === 1;
+  c.forEach(function(x){ if (x[0] <= pos) cur = x; });
+  // sidechain: on every beat the chords dip and swell back
+  if (!(pos & 1)) { var p = AU.pump.gain; p.cancelScheduledValues(t); p.setValueAtTime(0.35, t); p.linearRampToValueAtTime(1, t + BGM_STEP * 1.6); }
+  if (!(pos & 1)) osc('sine', 105, t, 0.004, 0.11, 0.2, out, 0.42);                     // soft four-on-the-floor
+  if (pos === 2 || pos === 6) snap(t, out);                                              // finger snaps on 2 and 4
+  if (pos & 1) noise(t, 0.04, 0.012, 7000, 0.7, out);                                    // little off-beat hat
+  // bass: root, a push on the "and", and an octave hop
+  if (cur[0] === pos || pos === 3) osc('triangle', mtof(cur[1]), t, 0.01, pos === 3 ? 0.08 : 0.13, pos === 3 ? 0.2 : 0.45, out);
+  if (pos === 6 && cur[0] !== 6) osc('triangle', mtof(cur[1] + 12), t, 0.01, 0.07, 0.18, out);
+  // chords: a sustained pad that breathes with the kick, plus plucks on a 3-3-2 rhythm
+  if (cur[0] === pos) cur[2].forEach(function(n, k){ osc('sine', mtof(n), t + k * 0.01, 0.12, 0.016, BGM_STEP * 7, AU.pump); });
+  if (pos === 0 || pos === 3 || pos === 6) pluckCh(cur[2], t, 0.022, AU.pump);
+  if (m) { mallet(m, t, 0.1, out); if (lp2) chipSing(m + 12, t, BGM_STEP * 1.7, 0.016, out); }
 }
 
 // sound effects
