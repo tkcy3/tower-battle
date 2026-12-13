@@ -259,6 +259,37 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
   #pickTx{font-size:17px}
   #pick .card{gap:7px}
 }
+/*CLKCSS-BEGIN 時計の帯（全ゲーム共通。色・書体・まん中の演出・電池の絵だけゲームごと）*/
+:root{--clk:0px}
+html.clk{--clk:20px}
+#clk{display:none;position:fixed;left:0;right:0;top:0;height:20px;z-index:45;align-items:center;justify-content:space-between;padding:0 12px;font:600 12px/20px system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+html.clk #clk{display:flex}
+.clkL,.clkB{display:flex;align-items:center;gap:6px;height:20px;position:relative;z-index:1}
+.clkC{position:absolute;left:50%;top:0;width:170px;height:20px;margin-left:-85px;overflow:hidden}
+.clkBi{display:inline-block;position:relative;width:18px;height:9px;border:1.5px solid currentColor;border-radius:2.5px;opacity:.85}
+.clkBi::after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:3px;border-radius:0 1px 1px 0;background:currentColor}
+.clkBi i{position:absolute;left:1px;top:1px;bottom:1px;max-width:calc(100% - 2px);background:currentColor;border-radius:1px}
+/*CLKCSS-END*/
+/* 時計の帯（たわーばとる）：電池は積み木5段。まん中は3回あそんだ人にだけ小さなタワー。分が変わるたびにどうぶつがポンと乗り、
+   15分ごとに1段高くなる。毎時0分にぐらっと崩れて、また1段から。
+   画面の部品はどれも画面に固定して置いてあるので、body を帯のぶん下げて、その中に収める */
+html.clk body{transform:translateY(20px);height:calc(100% - 20px)}
+#clk{background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line)}
+#clk.clkLow .clkB{color:#e0574a}
+#clk .tcbs{display:flex;flex-direction:column-reverse;gap:.8px;height:14px}
+#clk .tcbs i{width:9px;height:2px;border-radius:.8px;background:#d7e6ec}
+#clk .tctw{position:absolute;left:72px;bottom:2px;width:26px;height:18px}
+#clk .tcgr{position:absolute;left:0;right:0;bottom:0;height:1.5px;background:var(--line);border-radius:1px}
+#clk .tcstk{position:absolute;inset:0}
+#clk .tcb{position:absolute;height:4px;border-radius:1.5px}
+#clk .tcb::before,#clk .tcb::after{content:"";position:absolute;top:1.3px;width:1px;height:1px;background:var(--ink)}
+#clk .tcb::before{left:30%}#clk .tcb::after{right:30%}
+#clk .tcdrop{animation:tcDrop .7s cubic-bezier(.5,0,.75,1.4) 1}
+#clk .tcwob{transform-origin:50% 100%;animation:tcWob .5s ease-in-out .7s 2}
+#clk .tcfall{transform-origin:100% 100%;animation:tcFall 1.1s ease-in 1 forwards}
+@keyframes tcDrop{0%{transform:translateY(-18px);opacity:0}20%{opacity:1}100%{transform:none}}
+@keyframes tcWob{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes tcFall{30%{transform:rotate(14deg)}100%{transform:rotate(80deg) translateY(4px);opacity:0}}
 </style>
 </head>
 <body>
@@ -365,6 +396,7 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
   <div class="srow"><span>BGM</span><div class="sg" id="sB"><button data-v="2">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow"><span>効果音</span><div class="sg" id="sS"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow"><span>振動</span><div class="sg" id="sV"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
+  <div class="srow"><span>とけい</span><div class="sg" id="sClk"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow hidden" id="sLogRow"><span>プレイ記録を送る<small><button id="sI" style="background:none;border:0;padding:4px 0;font:inherit;color:inherit;text-decoration:underline">送信内容について ›</button></small></span><div class="sg" id="sL"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <button class="rowBtn" id="sHow"><span>🔰 あそびかた（れんしゅう）</span><span class="rs">›</span></button>
   <button class="rowBtn" id="sU"><span>📋 更新内容<span class="newb hidden" id="sNew">NEW</span></span><span class="rs">v<span id="sVer"></span> ›</span></button>
@@ -601,6 +633,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.17.0', d:'2026-12-14', items:['🕰️ がめんのいちばん上に、とけいと電池ののこりを出しました（せっていでON／OFF）']},
   {v:'0.16.19', d:'2026-12-13', items:['😊 リアクションを、文字のならぶ横スクロールから、絵文字のスタンプ8つをまとめて選べる形にしました。相手の画面には、絵文字が吹き出しで出ます（自分は右、相手は左）','☀️ 「おひさまが見えた！」などの高さのお知らせが、勝負がついたあとに出ないようにしました']},
   {v:'0.16.18', d:'2026-12-13', items:['🔋 ほかのアプリにきりかえたら、BGMと効果音を止めるようにしました（うらで鳴りつづけて電池をつかわないように）。もどるとつづきから鳴ります','🔋 タイトルがめんでは描きなおす回数を半分にして、電池のへりと発熱をおさえました（見た目はかわりません）']},
   {v:'0.16.17', d:'2026-12-13', items:['🎼 せっていの「きょく」（しゃろう風／もとの曲）をなくしました。きょくはしゃろう風にきめました']},
@@ -1468,7 +1501,7 @@ function startPhotos(files){
 
 /* ---------- game core ---------- */
 var cv = $('cv'), ctx = cv.getContext('2d'), DPR = 1, CW = 0, CH = 0, SC = 1;
-function fit(){ DPR = Math.min(2, window.devicePixelRatio || 1); CW = innerWidth; CH = innerHeight; cv.width = CW*DPR; cv.height = CH*DPR; SC = Math.min(CW / 400, CH / 560); }
+function fit(){ DPR = Math.min(2, window.devicePixelRatio || 1); CW = innerWidth; CH = innerHeight - (document.documentElement.classList.contains('clk') ? 20 : 0); cv.width = CW*DPR; cv.height = CH*DPR; SC = Math.min(CW / 400, CH / 560); }
 fit(); addEventListener('resize', fit);
 var GROUND_Y = 0, STAGE_W = 320;
 var world = null, placed = [], byId = {}, cur = null, curX = 0, curAng = 0, angNow = 0, state = 'idle', turnP = 0, count = 0, topY = 0, idSeq = 0;
@@ -2653,7 +2686,69 @@ function showCredits(){
 function verUnseen(){ if (S.seenVer === VERSION) return false; if (!S.seenVer && !S.topic) { S.seenVer = VERSION; save(); return false; } return true; }
 function refreshVer(){ var b = $('ver'), nw = verUnseen(); b.textContent = 'v' + VERSION + (nw ? ' ・ 更新内容を見る' : ''); b.classList.toggle('new', nw); }
 function segOn(id, v){ Array.prototype.forEach.call($(id).children, function(b){ b.classList.toggle('on', +b.dataset.v === +v); }); }
-function openSet(){ MENU_RET = false; ac(); segOn('sB', SET.bgm); segOn('sS', SET.se); segOn('sV', SET.vib); $('sVer').textContent = VERSION; $('sLogRow').classList.toggle('hidden', !canShare()); segOn('sL', shareOn() ? 1 : 0); $('sNew').classList.toggle('hidden', !verUnseen()); xArm = 0; $('sX').textContent = 'リセット'; $('setOv').classList.remove('hidden'); }
+/* ---------- 時計（全ゲーム共通の帯。たわーばとるの飾り） ---------- */
+/*CLK-BEGIN 時計とバッテリー（全ゲーム共通の作り 2026-12-14）。上の端に1行。
+  左：時刻、右：バッテリー、まん中：ゲームごとのちょっとした演出(flavor)。
+  時刻の更新は分が変わる瞬間に1回だけ。バッテリーはスマホから変化の知らせが来たときだけ描き直す（ずっと動く処理はなし）。
+  裏に回ったら止め、戻ったらすぐ合わせる。バッテリーを読めないブラウザ（iPhoneなど）では右側を出さない。
+  ON/OFF は localStorage[key]（'0' で OFF、ないときは ON）。html に clk クラスが付くと、--clk に帯の高さが入る */
+var CLK=(function(){
+  var KEY='',el=null,tEl=null,cEl=null,bEl=null,timer=null,O={},BAT=null,fresh=true;
+  function on(){try{return localStorage.getItem(KEY)!=='0'}catch(e){return true}}
+  function stop(){if(timer){clearTimeout(timer);timer=null}}
+  function tick(){
+    stop();if(!el||!on()||document.hidden)return;
+    var d=new Date();
+    tEl.textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+    if(O.flavor){try{O.flavor(d,cEl,el,fresh)}catch(e){}}   // fresh：起動直後・裏から戻った直後（このときは演出しない約束）
+    fresh=false;
+    timer=setTimeout(tick,60000-d.getSeconds()*1000-d.getMilliseconds()+50);
+  }
+  function bat(){
+    if(!el)return;
+    if(!BAT){bEl.style.display='none';return}
+    bEl.style.display='';
+    var lv=Math.round(BAT.level*100),ch=!!BAT.charging;
+    el.classList.toggle('clkLow',lv<=15&&!ch);el.classList.toggle('clkChg',ch);
+    if(O.battery){try{O.battery(lv,ch,bEl,el)}catch(e){}}
+    else bEl.innerHTML='<span class="clkBi"><i style="width:'+lv+'%"></i></span>'+lv+'%';
+  }
+  function apply(){document.documentElement.classList.toggle('clk',on());if(on()){fresh=true;tick();bat()}else stop()}
+  function init(o){
+    O=o||{};KEY=O.key;
+    el=document.createElement('div');el.id='clk';el.setAttribute('aria-hidden','true');
+    el.innerHTML='<span class="clkL"><b class="clkT"></b></span><span class="clkC"></span><span class="clkB"></span>';
+    tEl=el.querySelector('.clkT');cEl=el.querySelector('.clkC');bEl=el.querySelector('.clkB');
+    document.body.appendChild(el);bat();
+    document.addEventListener('visibilitychange',function(){if(document.hidden)stop();else{fresh=true;tick();bat()}});
+    try{if(navigator.getBattery)navigator.getBattery().then(function(b){BAT=b;b.addEventListener('levelchange',bat);b.addEventListener('chargingchange',bat);bat()},function(){})}catch(e){}
+    apply();
+  }
+  return {init:init,on:on,apply:apply,set:function(v){try{localStorage.setItem(KEY,v?'1':'0')}catch(e){}apply()},
+    reset:function(){try{localStorage.removeItem(KEY)}catch(e){}apply()}};
+})();
+/*CLK-END*/
+var TC_C = ['#ef8a6f', '#6b9fe0', '#ffc86b', '#7cbf6b'], TC_W = [14, 11, 13, 10], TC_T = null;
+function tcTower(c, m, mode){   // m 分のタワー（15分ごとに1段）。mode：drop＝てっぺんにポン、fall＝崩れる、none＝そのまま
+  var h = Math.floor(m / 15) + 1, html = '<div class="tctw"><i class="tcgr"></i><div class="tcstk' + (mode === 'fall' ? ' tcfall' : mode === 'drop' ? ' tcwob' : '') + '">';
+  for (var i = 0; i < h; i++) { var w = TC_W[i]; html += '<i class="tcb' + (i === h - 1 && mode === 'drop' ? ' tcdrop' : '') + '" style="width:' + w + 'px;left:' + ((26 - w) / 2 + (i % 2 ? 1 : -1)) + 'px;bottom:' + (1.5 + i * 4.2) + 'px;background:' + TC_C[i] + '"></i>'; }
+  c.innerHTML = html + '</div></div>';
+}
+CLK.init({key:'tower-battle_clock',
+  battery: function(lv, ch, b){ var n = Math.ceil(lv / 20), h = '';   // 積み木の段数＝電池の残り
+    for (var i = 0; i < 5; i++) h += '<i style="' + (i < n ? 'background:' + (lv <= 15 && !ch ? '#e0574a' : ch ? '#7cbf6b' : ['#ef8a6f', '#6b9fe0', '#ffc86b', '#7cbf6b', '#ef8a6f'][i]) : '') + '"></i>';
+    b.innerHTML = '<span>' + (ch ? 'ϟ' : '') + lv + '%</span><span class="tcbs">' + h + '</span>'; },
+  flavor: function(d, c, el, fresh){
+    clearTimeout(TC_T);
+    if ((S.games || 0) < 3) { c.innerHTML = ''; return; }   // 3回あそぶまでは出さない
+    var m = d.getMinutes();
+    if (fresh) { if (c.innerHTML) tcTower(c, m, 'none'); return; }   // 起動直後は動かさない（前から出ていたタワーはそのまま）
+    if (m === 0) { tcTower(c, 59, 'fall'); TC_T = setTimeout(function(){ tcTower(c, 0, 'drop'); }, 1300); }
+    else tcTower(c, m, 'drop');
+  }});
+document.documentElement.appendChild($('clk'));   // body は帯のぶん下げて中身を切り取っているので、帯そのものは body の外に置く
+fit();   // 時計の帯のぶん、画面の高さを合わせなおす
+function openSet(){ MENU_RET = false; ac(); segOn('sB', SET.bgm); segOn('sS', SET.se); segOn('sV', SET.vib); segOn('sClk', CLK.on() ? 1 : 0); $('sVer').textContent = VERSION; $('sLogRow').classList.toggle('hidden', !canShare()); segOn('sL', shareOn() ? 1 : 0); $('sNew').classList.toggle('hidden', !verUnseen()); xArm = 0; $('sX').textContent = 'リセット'; $('setOv').classList.remove('hidden'); }
 function chgByDay(){ // updates of the same day are shown together, newest first
   var out = [];
   CHANGELOG.forEach(function(c){
@@ -2730,6 +2825,7 @@ $('chgOv').addEventListener('click', function(e){ if (e.target === this) this.cl
 $('sB').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.bgm = +b.dataset.v; save(); segOn('sB', SET.bgm); ac(); bgmApply(); };
 if ($('sM')) $('sM').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.bgmOld = +b.dataset.v; save(); segOn('sM', SET.bgmOld); if (AC) { AU.step = 0; AU.loop = 0; AU.next = AC.currentTime + 0.12; } };
 $('sS').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.se = +b.dataset.v; save(); segOn('sS', SET.se); sfx('tap'); };
+$('sClk').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; CLK.set(b.dataset.v === '1'); segOn('sClk', CLK.on() ? 1 : 0); fit(); };
 $('sV').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.vib = +b.dataset.v; save(); segOn('sV', SET.vib); vib(30); };
 var xArm = 0;
 $('sX').onclick = function(){ if (Date.now() - xArm > 2500) { xArm = Date.now(); this.textContent = 'もう一回おす'; return; } S.best = {}; S.wins = [0, 0]; save(); this.textContent = 'リセットしたよ'; xArm = 0; };
