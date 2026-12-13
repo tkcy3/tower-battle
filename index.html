@@ -357,7 +357,6 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
 <div class="ov hidden" id="setOv"><div class="sheet">
   <h2>⚙ 設定</h2>
   <div class="srow"><span>BGM</span><div class="sg" id="sB"><button data-v="2">ON</button><button data-v="0">OFF</button></div></div>
-  <div class="srow"><span>きょく</span><div class="sg" id="sM"><button data-v="0">しゃろう風</button><button data-v="1">もとの曲</button></div></div>
   <div class="srow"><span>効果音</span><div class="sg" id="sS"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow"><span>振動</span><div class="sg" id="sV"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow hidden" id="sLogRow"><span>プレイ記録を送る<small><button id="sI" style="background:none;border:0;padding:4px 0;font:inherit;color:inherit;text-decoration:underline">送信内容について ›</button></small></span><div class="sg" id="sL"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
@@ -596,6 +595,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.17', d:'2026-12-13', items:['🎼 せっていの「きょく」（しゃろう風／もとの曲）をなくしました。きょくはしゃろう風にきめました']},
   {v:'0.16.16', d:'2026-12-13', items:['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（おとの大きさはこれまでの「中」です）']},
   {v:'0.16.15', d:'2026-12-13', items:['🔊 BGMの「小」と「大」の大きさを、ほかのゲームとそろえました（小＝中のはんぶん、大＝中の約1.4ばい）']},
   {v:'0.16.14', d:'2026-12-13', items:['🔊 ぜんたいの音（BGMと効果音）を大きくしました。ふつうのスマホゲームとおなじくらいの大きさです（BGMと効果音のバランスはそのまま。音われしないよう上限をおさえています）']},
@@ -664,6 +664,7 @@ try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!S || typeof S !== 'object') S = {};
 S.best = S.best || {}; if (S.mode === 'local') S.mode = 'cpu'; if (['solo','cpu','net'].indexOf(S.mode) < 0) S.mode = 'cpu';
 S.set = S.set || {bgm:2, se:1, vib:1}; var SET = S.set; if (SET.bgm) SET.bgm = 2;   // BGMは ON/OFF だけ(2026-12-13 小・大をなくした)
+SET.bgmOld = 0;   // 曲はしゃろう風に固定(2026-12-13 曲の切りかえをなくした)
 S.wins = S.wins || [0, 0];
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
 var toastT = 0;
@@ -2632,7 +2633,7 @@ function showCredits(){
 function verUnseen(){ if (S.seenVer === VERSION) return false; if (!S.seenVer && !S.topic) { S.seenVer = VERSION; save(); return false; } return true; }
 function refreshVer(){ var b = $('ver'), nw = verUnseen(); b.textContent = 'v' + VERSION + (nw ? ' ・ 更新内容を見る' : ''); b.classList.toggle('new', nw); }
 function segOn(id, v){ Array.prototype.forEach.call($(id).children, function(b){ b.classList.toggle('on', +b.dataset.v === +v); }); }
-function openSet(){ MENU_RET = false; ac(); segOn('sB', SET.bgm); segOn('sM', SET.bgmOld ? 1 : 0); segOn('sS', SET.se); segOn('sV', SET.vib); $('sVer').textContent = VERSION; $('sLogRow').classList.toggle('hidden', !canShare()); segOn('sL', shareOn() ? 1 : 0); $('sNew').classList.toggle('hidden', !verUnseen()); xArm = 0; $('sX').textContent = 'リセット'; $('setOv').classList.remove('hidden'); }
+function openSet(){ MENU_RET = false; ac(); segOn('sB', SET.bgm); segOn('sS', SET.se); segOn('sV', SET.vib); $('sVer').textContent = VERSION; $('sLogRow').classList.toggle('hidden', !canShare()); segOn('sL', shareOn() ? 1 : 0); $('sNew').classList.toggle('hidden', !verUnseen()); xArm = 0; $('sX').textContent = 'リセット'; $('setOv').classList.remove('hidden'); }
 function chgByDay(){ // updates of the same day are shown together, newest first
   var out = [];
   CHANGELOG.forEach(function(c){
@@ -2707,7 +2708,7 @@ $('chgC').onclick = function(){ $('chgOv').classList.add('hidden'); if (!$('setO
 $('setOv').addEventListener('click', function(e){ if (e.target === this) this.classList.add('hidden'); });
 $('chgOv').addEventListener('click', function(e){ if (e.target === this) this.classList.add('hidden'); });
 $('sB').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.bgm = +b.dataset.v; save(); segOn('sB', SET.bgm); ac(); bgmApply(); };
-$('sM').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.bgmOld = +b.dataset.v; save(); segOn('sM', SET.bgmOld); if (AC) { AU.step = 0; AU.loop = 0; AU.next = AC.currentTime + 0.12; } };
+if ($('sM')) $('sM').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.bgmOld = +b.dataset.v; save(); segOn('sM', SET.bgmOld); if (AC) { AU.step = 0; AU.loop = 0; AU.next = AC.currentTime + 0.12; } };
 $('sS').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.se = +b.dataset.v; save(); segOn('sS', SET.se); sfx('tap'); };
 $('sV').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; SET.vib = +b.dataset.v; save(); segOn('sV', SET.vib); vib(30); };
 var xArm = 0;
