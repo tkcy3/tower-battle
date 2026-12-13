@@ -118,25 +118,32 @@ body.cel #pName,body.result #pName{visibility:hidden}
 /* chat + reactions */
 #chatLog{position:fixed;left:12px;right:72px;bottom:calc(env(safe-area-inset-bottom) + 98px);font-size:14px;line-height:1.55;z-index:20;pointer-events:none;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 #chatLog div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#rxBar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 98px);display:flex;gap:6px;overflow-x:auto;z-index:21;padding:2px}
-#rxBar button,.rx{font-size:15px;padding:7px 12px;border-radius:999px;border:2.5px solid var(--line);background:#fff;white-space:nowrap;flex:none}
+#rxBar{position:fixed;right:68px;bottom:calc(env(safe-area-inset-bottom) + 92px);display:grid;grid-template-columns:repeat(4,48px);gap:8px;z-index:21;padding:10px;background:rgba(255,253,247,.97);border:3px solid var(--line);border-radius:22px;box-shadow:0 4px 14px rgba(59,74,84,.18)}
+#rxBar button{width:48px;height:48px;padding:0;border-radius:50%;border:2.5px solid var(--line);background:#fff;font-size:27px;line-height:1;display:flex;align-items:center;justify-content:center}
+#rxBar button:active{transform:scale(.88)}
 #chatBar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:6px;z-index:21}
 #chatIn{flex:1;font-size:16px;padding:10px 12px;border-radius:14px;border:2.5px solid var(--line);background:rgba(255,255,255,.95);outline:none;min-width:0}
 #chatBar button{width:52px;border-radius:14px;font-size:16px;padding:0}
 #chatSend{background:var(--ink)!important;color:#fff;border-color:var(--ink)!important}
 #rxLayer{position:fixed;inset:0;pointer-events:none;z-index:22;overflow:hidden}
-.bub{position:absolute;font-size:20px;font-weight:900;padding:6px 14px;border-radius:999px;background:#fff;border:3px solid var(--line);white-space:nowrap;animation:fl 3.2s ease-out forwards}
-.bub small{font-size:11px;color:var(--muted);margin-left:5px}
+.bub{position:absolute;font-size:40px;line-height:1;padding:8px 12px 12px;border-radius:24px;background:#fff;border:3px solid var(--line);white-space:nowrap;text-align:center;animation:fl 3.2s ease-out forwards}
+.bub small{display:block;font-size:11px;font-weight:800;margin-top:3px}
+.bub:after{content:'';position:absolute;bottom:-9px;width:14px;height:14px;background:#fff;border:inherit;border-width:0 3px 3px 0;transform:rotate(45deg);border-radius:0 0 4px 0}
+.bub.me:after{right:18px;transform:rotate(45deg) skew(10deg,10deg)}
+.bub.you:after{left:18px;transform:rotate(45deg) skew(-10deg,-10deg)}
 @keyframes fl{0%{transform:translateY(16px) scale(.6);opacity:0}12%{transform:translateY(0) scale(1.08);opacity:1}20%{transform:scale(1)}80%{opacity:1}100%{transform:translateY(-70px);opacity:0}}
 body:not(.play) #side,body:not(.play) #ctrl,body:not(.play) #waitTx,body:not(.play) #quit{display:none}
 body:not(.social) #side,body:not(.social) #chatLog,body:not(.net) #roomTag{display:none}
 body:not(.play):not(.result) #hud,body:not(.play):not(.result):not(.talk) #chatLog,body:not(.play):not(.result):not(.talk) #roomTag{display:none}
 #rxBar,#chatBar{display:none}
-body.play.rxOpen #rxBar{display:flex}
-body.play.rxOpen #chatLog{bottom:calc(env(safe-area-inset-bottom) + 146px)}
+body.play.rxOpen #rxBar{display:grid;animation:rxIn .16s ease-out}
+@keyframes rxIn{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+#rxBar{transform-origin:100% 100%}
+body.play.rxOpen #chatLog{bottom:calc(env(safe-area-inset-bottom) + 232px)}
 body.play.chatOpen #chatBar{display:flex}
 body.play.chatOpen #ctrl,body.play.chatOpen #waitTx{display:none}
-body.result.social #rxBar{display:flex;bottom:calc(env(safe-area-inset-bottom) + 64px)}
+body.result.social #rxBar,body.talk.social #rxBar{display:grid;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 64px);grid-template-columns:repeat(8,1fr);gap:5px;padding:0;background:none;border:0;box-shadow:none}
+body.result.social #rxBar button,body.talk.social #rxBar button{width:auto;height:auto;aspect-ratio:1;font-size:23px}
 body.result.social #chatBar{display:flex}
 body.result #chatLog{bottom:calc(env(safe-area-inset-bottom) + 112px);color:#fff;text-shadow:0 0 3px #3b4a54,0 0 3px #3b4a54,0 0 3px #3b4a54}
 /* result */
@@ -149,7 +156,6 @@ body.result #chatLog{bottom:calc(env(safe-area-inset-bottom) + 112px);color:#fff
 .seg3 button.on{background:var(--p0);color:#fff;border-color:var(--p0d)}
 .lenNote{font-size:13px;color:var(--muted);margin-top:8px}
 .mstat{font-size:14px;color:var(--muted)}
-body.talk.social #rxBar{display:flex;bottom:calc(env(safe-area-inset-bottom) + 64px)}
 body.talk.social #chatBar{display:flex}
 body.talk.social #chatLog{display:block;bottom:calc(env(safe-area-inset-bottom) + 112px)}
 body.talk.social .layer{padding-bottom:calc(env(safe-area-inset-bottom) + 150px)}
@@ -595,6 +601,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.19', d:'2026-12-13', items:['😊 リアクションを、文字のならぶ横スクロールから、絵文字のスタンプ8つをまとめて選べる形にしました。相手の画面には、絵文字が吹き出しで出ます（自分は右、相手は左）','☀️ 「おひさまが見えた！」などの高さのお知らせが、勝負がついたあとに出ないようにしました']},
   {v:'0.16.18', d:'2026-12-13', items:['🔋 ほかのアプリにきりかえたら、BGMと効果音を止めるようにしました（うらで鳴りつづけて電池をつかわないように）。もどるとつづきから鳴ります','🔋 タイトルがめんでは描きなおす回数を半分にして、電池のへりと発熱をおさえました（見た目はかわりません）']},
   {v:'0.16.17', d:'2026-12-13', items:['🎼 せっていの「きょく」（しゃろう風／もとの曲）をなくしました。きょくはしゃろう風にきめました']},
   {v:'0.16.16', d:'2026-12-13', items:['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（おとの大きさはこれまでの「中」です）']},
@@ -1653,7 +1660,7 @@ function aimSend(force){ if (!NET || NET.role !== 'guest' || !myTurn()) return; 
 
 function gameOver(who){
   if (state === 'over') return;
-  state = 'over'; loser = who; overT = 0; cur = null; CPU = null;
+  state = 'over'; loser = who; overT = 0; cur = null; CPU = null; altHide();
   sfx('splash'); vib([40, 40, 80]); if (NET) send({t:'fx', k:'splash'});
   if (TUT) { TUT.fell = true; tutTick(); NEWBEST = false; }
   else if (MODE === 'solo') { var b = S.best[TOPIC] || 0; if (count > b) { S.best[TOPIC] = count; save(); } NEWBEST = count > b; }
@@ -1937,9 +1944,11 @@ function showResult(){
 }
 
 /* ---------- reactions + chat ---------- */
-var RX = ['すごい！','(笑)','www','(ﾟДﾟ)','ドンマイ','おしい！','ナイス！','よろしく'];
-$('rxBar').innerHTML = RX.map(function(r, i){ return '<button data-k="' + i + '">' + r + '</button>'; }).join('');
+var RX = ['すごい！','(笑)','www','(ﾟДﾟ)','ドンマイ','おしい！','ナイス！','よろしく'];   // meanings (kept for the order: the other phone and the CPU use the number)
+var RXE = ['🤩','😆','🤣','😱','🤗','😣','👍','👋'];
+$('rxBar').innerHTML = RXE.map(function(r, i){ return '<button data-k="' + i + '" aria-label="' + RX[i] + '">' + r + '</button>'; }).join('');
 $('rxBar').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b || !(NET || MODE === 'cpu')) return; var k = +b.dataset.k; send({t:'rx', k:k}); bubble(myIdx(), k); sfx('pop'); if (MODE === 'cpu') cpuHearRx(k); if (document.body.classList.contains('play')) document.body.classList.remove('rxOpen'); });
+document.addEventListener('pointerdown', function(e){ if (document.body.classList.contains('rxOpen') && !e.target.closest('#rxBar,#rxBtn')) document.body.classList.remove('rxOpen'); }, true);
 $('rxBtn').onclick = function(){ document.body.classList.toggle('rxOpen'); document.body.classList.remove('chatOpen'); };
 $('chatBtn').onclick = function(){ document.body.classList.toggle('chatOpen'); document.body.classList.remove('rxOpen'); if (document.body.classList.contains('chatOpen')) $('chatIn').focus(); };
 $('chatClose').onclick = function(){ document.body.classList.remove('chatOpen'); $('chatIn').blur(); };
@@ -1956,9 +1965,9 @@ function chatLine(p, s){
 var bubN = 0;
 function bubble(p, k){
   var mine = p === myIdx(), e = document.createElement('div');
-  e.className = 'bub'; e.textContent = RX[k] || '';
+  e.className = 'bub ' + (mine ? 'me' : 'you'); e.textContent = RXE[k] || '';
   var sm = document.createElement('small'); sm.textContent = pname(p); e.appendChild(sm);
-  e.style.borderColor = p ? 'var(--p1)' : 'var(--p0)'; e.style.color = p ? 'var(--p1d)' : 'var(--p0d)';
+  e.style.borderColor = p ? 'var(--p1)' : 'var(--p0)'; sm.style.color = p ? 'var(--p1d)' : 'var(--p0d)';
   var top = (document.body.classList.contains('cel') ? 74 : document.body.classList.contains('result') ? 56 : 22) + (bubN++ % 4) * 4;
   e.style.top = top + '%'; if (mine) e.style.right = (8 + Math.random() * 10) + '%'; else e.style.left = (8 + Math.random() * 10) + '%';   // like LINE: me on the right
   $('rxLayer').appendChild(e); setTimeout(function(){ e.remove(); }, 3300);
@@ -2269,7 +2278,7 @@ function onNet(m){
       setAng(b, m.a); setPos(b, m.x, b.position.y);
       b.plugin.id = m.id; b.plugin.tg = {x:b.position.x, y:b.position.y, a:b.angle}; byId[m.id] = b; placed.push(b); cur = null; state = 'drop'; hintOn = false; updHud(); sfx('drop');
     } break;
-    case 'over': if (!host) { if (MATCH && m.wins) MATCH.wins = m.wins; count = m.n | 0; NET.want = [false, false]; state = 'over'; loser = m.loser; overT = 0; cur = null; updHud(); gameEnded(); if (matchOver()) rsClear(); else rsGuest(); } break;
+    case 'over': if (!host) { if (MATCH && m.wins) MATCH.wins = m.wins; count = m.n | 0; NET.want = [false, false]; state = 'over'; loser = m.loser; overT = 0; cur = null; altHide(); updHud(); gameEnded(); if (matchOver()) rsClear(); else rsGuest(); } break;
     case 'want': NET.want[them] = true; if (state === 'over') renderResult(); checkWant(); break;
     // host side
     case 'ready': if (host) { if (NET.resync) { NET.resync = false; sendSync(); } else if (state !== 'aim' && state !== 'drop') newRound(chooser()); } break;
@@ -2441,13 +2450,20 @@ var ALT = [
   {h:1420, k:'space', t:'🚀 うちゅうまで来た！', r:'うちゅう'}
 ];
 var altLv = 0, altT = [], NOW = 0;
+var altSay = 0;
+function altHide(){ clearTimeout(altSay); $('altB').classList.remove('on'); }
 function altCheck(){
+  if (state === 'over' || state === 'idle') return;
   var h = GROUND_Y - topY, lv = altLv;
   while (lv < ALT.length && h >= ALT[lv].h) { altT[lv] = NOW; lv++; }
   if (lv > altLv) {
     altLv = lv; var a = ALT[lv - 1], e = $('altB');
-    e.textContent = a.t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
-    sfx('sparkle'); setTimeout(function(){ sfx('next'); }, 160);
+    clearTimeout(altSay);
+    altSay = setTimeout(function(){   // a moment later, and only if the tower is still standing
+      if (state === 'over' || state === 'idle') return;
+      e.textContent = a.t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+      sfx('sparkle'); altSay = setTimeout(function(){ if (state !== 'over') sfx('next'); }, 160);
+    }, 700);
   }
 }
 function altFade(i){ return altLv > i ? Math.min(1, (NOW - altT[i]) / 1.2) : 0; }
