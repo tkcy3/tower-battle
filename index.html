@@ -356,7 +356,7 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
 <div class="ov hidden" id="menuOv"><div class="sheet" id="menuSheet"></div></div>
 <div class="ov hidden" id="setOv"><div class="sheet">
   <h2>⚙ 設定</h2>
-  <div class="srow"><span>BGM</span><div class="sg" id="sB"><button data-v="0">OFF</button><button data-v="1">小</button><button data-v="2">中</button><button data-v="3">大</button></div></div>
+  <div class="srow"><span>BGM</span><div class="sg" id="sB"><button data-v="2">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow"><span>きょく</span><div class="sg" id="sM"><button data-v="0">しゃろう風</button><button data-v="1">もとの曲</button></div></div>
   <div class="srow"><span>効果音</span><div class="sg" id="sS"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="srow"><span>振動</span><div class="sg" id="sV"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
@@ -596,6 +596,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.16', d:'2026-12-13', items:['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（おとの大きさはこれまでの「中」です）']},
   {v:'0.16.15', d:'2026-12-13', items:['🔊 BGMの「小」と「大」の大きさを、ほかのゲームとそろえました（小＝中のはんぶん、大＝中の約1.4ばい）']},
   {v:'0.16.14', d:'2026-12-13', items:['🔊 ぜんたいの音（BGMと効果音）を大きくしました。ふつうのスマホゲームとおなじくらいの大きさです（BGMと効果音のバランスはそのまま。音われしないよう上限をおさえています）']},
   {v:'0.16.13', d:'2026-12-07', items:['☰ あそんでいるときの ✕ と ⚙ を、右上の☰メニューにまとめました（せってい・やめる）。やめるときは、たしかめてから やめます']},
@@ -662,7 +663,7 @@ var KEY = 'tower-battle-v1', S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!S || typeof S !== 'object') S = {};
 S.best = S.best || {}; if (S.mode === 'local') S.mode = 'cpu'; if (['solo','cpu','net'].indexOf(S.mode) < 0) S.mode = 'cpu';
-S.set = S.set || {bgm:2, se:1, vib:1}; var SET = S.set;
+S.set = S.set || {bgm:2, se:1, vib:1}; var SET = S.set; if (SET.bgm) SET.bgm = 2;   // BGMは ON/OFF だけ(2026-12-13 小・大をなくした)
 S.wins = S.wins || [0, 0];
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
 var toastT = 0;
@@ -2655,7 +2656,7 @@ function openChg(){
   $('chgOv').classList.remove('hidden');
 }
 var BGM1 = {on:function(){ return !!SET.bgm; },
-  toggle:function(){ if (SET.bgm) { SET.bgmLast = SET.bgm; SET.bgm = 0; } else SET.bgm = SET.bgmLast || 2; save(); ac(); bgmApply(); },
+  toggle:function(){ if (SET.bgm) { SET.bgmLast = SET.bgm; SET.bgm = 0; } else SET.bgm = 2; save(); ac(); bgmApply(); },
   place:function(mk){ var s = $('setBtn'); if (s) s.parentNode.insertBefore(mk('topBtn', 'right:64px', s, 'flex'), s);
     var g = $('gMenu'); if (g) g.parentNode.insertBefore(mk('', 'position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:64px;width:46px;height:46px;padding:0;z-index:6', g, 'flex'), g); }};
 
@@ -2744,7 +2745,8 @@ function mallet(m, t, vol, dest){ var f = mtof(m); osc('sine', f, t, 0.004, vol,
 // 和音は IV(B♭M9)から始まる 9th・13th の響き、8小節目は I → I7 で IV へ戻る。跳ねない8分(イーブン)で、
 // やわらかい4つ打ちと指パッチン、キックに合わせて和音がふくらむ(サイドチェイン)、
 // 2周目はしゃくり上げとビブラートのある「歌う」チップ風リードがメロディを重ねる
-var BGM_VOL = [0, 0.525, 1.05, 1.48], BGM_STEP = 60 / 96 / 2;
+var BGM_VOL = [0, 1.05, 1.05, 1.05],   // ON/OFF だけ(音量はかつての「中」)
+    BGM_STEP = 60 / 96 / 2;
 // [[position, bass, voicing], ...] per bar
 var BGM_CH = [
   [[0, 46, [57, 60, 62, 65]]],                              // B♭M9
