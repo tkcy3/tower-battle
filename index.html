@@ -595,6 +595,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.18', d:'2026-12-13', items:['🔋 ほかのアプリにきりかえたら、BGMと効果音を止めるようにしました（うらで鳴りつづけて電池をつかわないように）。もどるとつづきから鳴ります','🔋 タイトルがめんでは描きなおす回数を半分にして、電池のへりと発熱をおさえました（見た目はかわりません）']},
   {v:'0.16.17', d:'2026-12-13', items:['🎼 せっていの「きょく」（しゃろう風／もとの曲）をなくしました。きょくはしゃろう風にきめました']},
   {v:'0.16.16', d:'2026-12-13', items:['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（おとの大きさはこれまでの「中」です）']},
   {v:'0.16.15', d:'2026-12-13', items:['🔊 BGMの「小」と「大」の大きさを、ほかのゲームとそろえました（小＝中のはんぶん、大＝中の約1.4ばい）']},
@@ -2374,9 +2375,12 @@ setInterval(function(){
 }, 3000);
 
 /* ---------- loop ---------- */
-var last = performance.now();
+var last = performance.now(), T_SKIP = false, T_DT = 0;
 function step(now){
   var dt = Math.min(0.05, (now - last) / 1000); last = now;
+  // タイトルなど、積んでいないときは描き直しを30コマ/秒に落とす(見た目は変わらず、電池と発熱を抑える 2026-12-13)
+  if (state === 'idle' && !(CEL && !CEL.done) && (T_SKIP = !T_SKIP)) { T_DT += dt; requestAnimationFrame(step); return; }
+  dt = Math.min(0.1, dt + T_DT); T_DT = 0;
   if (state !== 'idle') {
     if (world) {
       for (var sub = 0; sub < CFG.sub; sub++) {
@@ -2723,6 +2727,12 @@ function ac(){
   bgmApply();
 }
 addEventListener('pointerdown', ac, true);
+// ほかのアプリに切りかえたら、音を止めて曲の進行も止める(裏で鳴り続けて電池を使わないように 2026-12-13)。戻ったら続きから
+document.addEventListener('visibilitychange', function(){
+  if (!AC) return;
+  if (document.hidden) { if (AU.timer) { clearInterval(AU.timer); AU.timer = null; } try { AC.suspend(); } catch(e) {} }
+  else if (SET.bgm || SET.se) { try { var r = AC.resume(); if (r && r.then) r.then(bgmApply, function(){}); else bgmApply(); } catch(e) {} }
+});
 addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('button'); if (b && b.id !== 'drop' && b.id !== 'rot' && !b.closest('#rxBar')) sfx('tap'); }, true);
 function vib(p){ if (SET.vib && navigator.vibrate) { try { navigator.vibrate(p); } catch(e) {} } }
 function mtof(m){ return 440 * Math.pow(2, (m - 69) / 12); }
