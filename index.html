@@ -259,13 +259,13 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
   #pickTx{font-size:17px}
   #pick .card{gap:7px}
 }
-/*CLKCSS-BEGIN 時計の帯（全ゲーム共通。色・書体・まん中の演出・電池の絵だけゲームごと）*/
+/*CLKCSS-BEGIN 時計の帯（全ゲーム共通。色・書体・まん中の演出・電池の絵だけゲームごと）。画面の上の端までページを広げているゲームでは、スマホの表示（時刻・カメラ）の下に帯を出す */
 :root{--clk:0px}
 html.clk{--clk:20px}
-#clk{display:none;position:fixed;left:0;right:0;top:0;height:20px;z-index:45;align-items:center;justify-content:space-between;padding:0 12px;font:600 12px/20px system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#clk{display:none;position:fixed;left:0;right:0;top:0;height:calc(20px + env(safe-area-inset-top,0px));z-index:45;align-items:center;justify-content:space-between;padding:env(safe-area-inset-top,0px) 12px 0;font:600 12px/20px system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden}
 html.clk #clk{display:flex}
 .clkL,.clkB{display:flex;align-items:center;gap:6px;height:20px;position:relative;z-index:1}
-.clkC{position:absolute;left:50%;top:0;width:170px;height:20px;margin-left:-85px;overflow:hidden}
+.clkC{position:absolute;left:50%;top:env(safe-area-inset-top,0px);width:170px;height:20px;margin-left:-85px;overflow:hidden}
 .clkBi{display:inline-block;position:relative;width:18px;height:9px;border:1.5px solid currentColor;border-radius:2.5px;opacity:.85}
 .clkBi::after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:3px;border-radius:0 1px 1px 0;background:currentColor}
 .clkBi i{position:absolute;left:1px;top:1px;bottom:1px;max-width:calc(100% - 2px);background:currentColor;border-radius:1px}
@@ -633,6 +633,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.17.1', d:'2026-12-14', items:['🕰️ 上のとけいが、スマホの時刻やカメラの表示にかさなって切れていたのを直しました']},
   {v:'0.17.0', d:'2026-12-14', items:['🕰️ がめんのいちばん上に、とけいと電池ののこりを出しました（せっていでON／OFF）']},
   {v:'0.16.19', d:'2026-12-13', items:['😊 リアクションを、文字のならぶ横スクロールから、絵文字のスタンプ8つをまとめて選べる形にしました。相手の画面には、絵文字が吹き出しで出ます（自分は右、相手は左）','☀️ 「おひさまが見えた！」などの高さのお知らせが、勝負がついたあとに出ないようにしました']},
   {v:'0.16.18', d:'2026-12-13', items:['🔋 ほかのアプリにきりかえたら、BGMと効果音を止めるようにしました（うらで鳴りつづけて電池をつかわないように）。もどるとつづきから鳴ります','🔋 タイトルがめんでは描きなおす回数を半分にして、電池のへりと発熱をおさえました（見た目はかわりません）']},
