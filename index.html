@@ -395,6 +395,27 @@ body.tutDrop #drop{animation:dpulse 1s ease infinite}
 </div></div>
 <div id="toast" style="opacity:0"></div><div id="altB"></div>
 
+<script>
+/* 全体の音量(6本共通): スマホゲームの目安(-18 LUFS前後)に近づけるため、出口で約6dB(2倍)上げる。
+   BGMも効果音も同じだけ上がるのでバランスは変わらない。上限をこえて音が割れないよう、最後にリミッターをかける */
+(function(){
+  var C = window.AudioContext || window.webkitAudioContext; if (!C || AudioNode.prototype.__tkBoost) return;
+  var oc = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function(d){
+    if (typeof AudioDestinationNode !== 'undefined' && d instanceof AudioDestinationNode) {
+      var c = d.context;
+      if (!c.__tkOut) {
+        var g = c.createGain(); g.gain.value = 2;
+        var l = c.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = .002; l.release.value = .15;
+        oc.call(g, l); oc.call(l, d); c.__tkOut = g;
+      }
+      var a = Array.prototype.slice.call(arguments); a[0] = c.__tkOut; return oc.apply(this, a);
+    }
+    return oc.apply(this, arguments);
+  };
+  AudioNode.prototype.__tkBoost = 1;
+})();
+</script>
 <script>(function(global,factory){typeof exports==="object"&&typeof module!=="undefined"?factory(exports):typeof define==="function"&&define.amd?define(["exports"],factory):(global=typeof globalThis!=="undefined"?globalThis:global||self,factory(global.planck={}))})(this,function(exports2){"use strict";
 /**
  * Planck.js v1.5.1
@@ -575,6 +596,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.16.14', d:'2026-12-13', items:['🔊 ぜんたいの音（BGMと効果音）を大きくしました。ふつうのスマホゲームとおなじくらいの大きさです（BGMと効果音のバランスはそのまま。音われしないよう上限をおさえています）']},
   {v:'0.16.13', d:'2026-12-07', items:['☰ あそんでいるときの ✕ と ⚙ を、右上の☰メニューにまとめました（せってい・やめる）。やめるときは、たしかめてから やめます']},
   {v:'0.16.12', d:'2026-12-07', items:['🎵 BGMを大きくしました。ほかのゲームとおなじくらいの音量になります（小・中・大それぞれ）']},
   {v:'0.16.11', d:'2026-12-06', items:['🎵 せってい⚙のとなりに♪ボタンをおきました。1かいおすとBGMだけきえて、もう1かいでもとの音量にもどります（ポッドキャストなどを聞きながらあそぶときに）']},
