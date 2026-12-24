@@ -452,6 +452,18 @@ html.clk body{transform:translateY(20px);height:calc(100% - 20px)}
   };
   AudioNode.prototype.__tkBoost = 1;
 })();
+/* iPhone・iPad でも音が出るようにする（全ゲーム共通 2026-12-25）。
+   iPhone は「指を離したとき」（touchend・click）にしか音を出す許可をくれない。ゲームは指を置いたとき（pointerdown）に音を始めるので、
+   作られた音の出口（AudioContext）を覚えておき、指を離したときに止まったままなら動かし直す。Android・パソコンでは何も変わらない */
+(function(){
+  var C = window.AudioContext || window.webkitAudioContext; if (!C || window.__tkUnlock) return; window.__tkUnlock = 1;
+  var L = [];
+  function W(o){ var c = o === undefined ? new C() : new C(o); L.push(c); return c; }
+  W.prototype = C.prototype;
+  window.AudioContext = W; if (window.webkitAudioContext) window.webkitAudioContext = W;
+  function go(){ if (document.hidden) return; for (var i = 0; i < L.length; i++){ var s = L[i].state; if (s !== 'running' && s !== 'closed'){ try { var p = L[i].resume(); if (p && p.catch) p.catch(function(){}); } catch(e){} } } }
+  ['touchend', 'click', 'keydown'].forEach(function(k){ document.addEventListener(k, go, true); });
+})();
 </script>
 <script>(function(global,factory){typeof exports==="object"&&typeof module!=="undefined"?factory(exports):typeof define==="function"&&define.amd?define(["exports"],factory):(global=typeof globalThis!=="undefined"?globalThis:global||self,factory(global.planck={}))})(this,function(exports2){"use strict";
 /**
@@ -633,6 +645,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.17.2', d:'2026-12-25', items:['🔊 iPhone・iPadで音が出なかったのをなおしました']},
   {v:'0.17.1', d:'2026-12-14', items:['🕰️ 上のとけいが、スマホの時刻やカメラの表示にかさなって切れていたのを直しました']},
   {v:'0.17.0', d:'2026-12-14', items:['🕰️ がめんのいちばん上に、とけいと電池ののこりを出しました（せっていでON／OFF）']},
   {v:'0.16.19', d:'2026-12-13', items:['😊 リアクションを、文字のならぶ横スクロールから、絵文字のスタンプ8つをまとめて選べる形にしました。相手の画面には、絵文字が吹き出しで出ます（自分は右、相手は左）','☀️ 「おひさまが見えた！」などの高さのお知らせが、勝負がついたあとに出ないようにしました']},
