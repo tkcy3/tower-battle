@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 開いた直後の組み立て途中の画面を見せない（ポータルから移るときのガタつき対策・全ゲーム共通）。準備ができたら tkboot を外して一度に出す。万一のときも 2.5 秒で出す -->
+<style>html.tkboot body>*{opacity:0!important}</style>
+<script>document.documentElement.classList.add('tkboot');setTimeout(function(){document.documentElement.classList.remove('tkboot');},2500);</script>
 <meta name="theme-color" content="#cfeaf6">
 <title>たわーばとる</title>
 <link rel="manifest" href="manifest.json">
@@ -705,6 +708,7 @@ var TKCS = (function(){
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.17.9', d:'2026-12-26', items:['📱 ゲームをひらいたときに、画面がガタッとうごかないようにしました']},
   {v:'0.17.8', d:'2026-12-26', items:['📱 iPhone・パソコンでも、絵文字をAndroidとおなじ絵でだすようにしました']},
   {v:'0.17.7', d:'2026-12-26', items:['📝 プレイ記録をおくる説明をみじかくまとめ、おくらないものをいちばん上に書きました。これからは、こまかい項目がかわっても聞きなおしません（同意していた方には、今回だけもういちど確認します）','🔒 おくる記録から、入力したお題の言葉をはずしました']},
   {v:'0.17.6', d:'2026-12-26', items:['📝 プレイ記録をおくるかの確認画面で、説明が選択肢に見えないように、ふつうの文章になおしました（おくる内容はかわりません）']},
@@ -3336,5 +3340,6 @@ requestAnimationFrame(step);
 })();
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+<script>addEventListener('DOMContentLoaded',function(){requestAnimationFrame(function(){document.documentElement.classList.remove('tkboot');});});</script>
 </body>
 </html>
