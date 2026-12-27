@@ -4,7 +4,7 @@
 // - 書体は一度読み込んだものを保存して、オフラインでも使う
 // - パーツの画像はためない（オフラインのときは画像をさがさない「なかまたち」だけで遊ぶ）
 // - 絵文字の絵（emo/）は中身が変わらないので、別の保存（tower-battle-emo）に一度だけ入れて、更新しても消さない
-const P='tower-battle-',C=P+'v67',RT=P+'fonts',EMO=P+'emo',WAIT=3000,FILES=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-512.png'];
+const P='tower-battle-',C=P+'v68',RT=P+'fonts',EMO=P+'emo',WAIT=3000,FILES=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-512.png'];
 const SCOPE=new URL(self.registration.scope).pathname;
 const EXT={fixed:/^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com)\//,fresh:null};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting();});
