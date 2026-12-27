@@ -2834,6 +2834,8 @@ var TBD = {ja:JSON.parse(document.getElementById('tbJa').textContent), en:JSON.p
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.18.2', d:'2026-12-27', items:['📳 しんどうは、はじめはオフにしました（まえに自分でえらんだ設定はそのままです。設定の「振動」でオンにできます）'],
+    en:['📳 Vibration is now off by default. Settings you’ve already chosen stay the same, and you can turn it on in Settings']},
   {v:'0.18.1', d:'2026-12-27', items:['🐛 電波のないところなどで、えもじの絵がよめなかったとき、画面がとまることがあったのをなおしました'],
     en:['🐛 Fixed a freeze that could happen when an emoji image couldn’t load (for example, while offline)']},
   {v:'0.18.0', d:'2026-12-27', items:['🌐 英語でも遊べるようになりました。スマホの言語に合わせて日本語か英語で表示します（設定の「言語」で変えることもできます）','🔍 英語の画面では、英語のお題でパーツをさがせます（いらすとやは、お題を日本語になおしてさがします）'],
@@ -2919,7 +2921,7 @@ var KEY = 'tower-battle-v1', S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!S || typeof S !== 'object') S = {};
 S.best = S.best || {}; if (S.mode === 'local') S.mode = 'cpu'; if (['solo','cpu','net'].indexOf(S.mode) < 0) S.mode = 'cpu';
-S.set = S.set || {bgm:2, se:1, vib:1}; var SET = S.set; if (SET.bgm) SET.bgm = 2;   // BGMは ON/OFF だけ(2026-12-13 小・大をなくした)
+S.set = S.set || {bgm:2, se:1, vib:0}; var SET = S.set; if (SET.bgm) SET.bgm = 2;   // BGMは ON/OFF だけ(2026-12-13 小・大をなくした)
 SET.bgmOld = 0;   // 曲はしゃろう風に固定(2026-12-13 曲の切りかえをなくした)
 S.wins = S.wins || [0, 0];
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
