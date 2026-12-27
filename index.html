@@ -477,16 +477,18 @@ img.emo{height:1.18em;width:1.18em;vertical-align:-.22em;display:inline-block;po
   画面の文字（HTML）は見張り役（MutationObserver）が絵文字を <img class="emo"> に置きかえる。キャンバスに描く絵文字は EMO.fill で絵を貼る。
   絵がまだ読めていないときや、置いていない絵文字は、これまでどおり端末の絵文字のまま。localStorage の tower-battle_emo に '1'/'0' で強制できる */
 var EMO = (function(){
-  var KEYS = new Set(["1f300", "1f308", "1f310", "1f319", "1f324", "1f388", "1f389", "1f396", "1f3af", "1f3b2", "1f3b5", "1f3bc", "1f3c6", "1f3dd", "1f3e0", "1f3f3", "1f3f7", "1f41f", "1f426", "1f446", "1f44b", "1f44d", "1f464", "1f4ac", "1f4cb", "1f4d0", "1f4dd", "1f4f6", "1f4f7", "1f500", "1f501", "1f504", "1f50a", "1f50b", "1f50d", "1f512", "1f51f", "1f527", "1f530", "1f570", "1f5bc", "1f606", "1f60a", "1f622", "1f623", "1f631", "1f642", "1f64b", "1f64c", "1f680", "1f6aa", "1f6f0", "1f90d", "1f914", "1f916", "1f917", "1f923", "1f929", "1f948", "1f9e9", "1f9f1", "1fa99", "1faa8", "1fadb", "23ef", "23f3", "25b6", "2600", "2601", "2696", "2699", "2702", "2705", "2708", "270f", "2728", "2b07"]), LS = 'tower-battle_emo', NS = 'http://www.w3.org/1999/xhtml';
+  var BAD = new Set(), KEYS = new Set(["1f300", "1f308", "1f310", "1f319", "1f324", "1f388", "1f389", "1f396", "1f3af", "1f3b2", "1f3b5", "1f3bc", "1f3c6", "1f3dd", "1f3e0", "1f3f3", "1f3f7", "1f41f", "1f426", "1f446", "1f44b", "1f44d", "1f464", "1f4ac", "1f4cb", "1f4d0", "1f4dd", "1f4f6", "1f4f7", "1f500", "1f501", "1f504", "1f50a", "1f50b", "1f50d", "1f512", "1f51f", "1f527", "1f530", "1f570", "1f5bc", "1f606", "1f60a", "1f622", "1f623", "1f631", "1f642", "1f64b", "1f64c", "1f680", "1f6aa", "1f6f0", "1f90d", "1f914", "1f916", "1f917", "1f923", "1f929", "1f948", "1f9e9", "1f9f1", "1fa99", "1faa8", "1fadb", "23ef", "23f3", "25b6", "2600", "2601", "2696", "2699", "2702", "2705", "2708", "270f", "2728", "2b07"]), LS = 'tower-battle_emo', NS = 'http://www.w3.org/1999/xhtml';
   var ON = (function(){ try { var v = localStorage.getItem(LS); if (v) return v === '1'; } catch(e) {} if (navigator.webdriver) return false; return !/Android/i.test(navigator.userAgent); })();
   var RE = /\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*/gu, TEST = /\p{Extended_Pictographic}/u, IMG = new Map();
+  /* 読めなかった絵（電波がない・ファイルがない）は覚えておき、二度と絵にしない（文字に戻す→また絵にする、のくり返しで固まるのを防ぐ） */
+  function ok(k){ return KEYS.has(k) && !BAD.has(k); }
   function key(ch){ return Array.from(ch).filter(function(c){ return c !== '\uFE0F'; }).map(function(c){ return c.codePointAt(0).toString(16); }).join('_'); }
-  function img(ch){ if (!ON) return null; var k = key(ch); if (!KEYS.has(k)) return null; var im = IMG.get(k); if (!im) { im = new Image(); im.src = 'emo/' + k + '.svg'; IMG.set(k, im); } return im.complete && im.naturalWidth ? im : null; }
+  function img(ch){ if (!ON) return null; var k = key(ch); if (!ok(k)) return null; var im = IMG.get(k); if (!im) { im = new Image(); im.onerror = function(){ BAD.add(k); }; im.src = 'emo/' + k + '.svg'; IMG.set(k, im); } return im.complete && im.naturalWidth ? im : null; }
   function text(n){
     var p = n.parentNode; if (!p || p.namespaceURI !== NS || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION|TITLE|NOSCRIPT)$/.test(p.nodeName) || p.isContentEditable || !TEST.test(n.data)) return;
     var t = n.data, frag = document.createDocumentFragment(), last = 0, hit = 0;
-    t.replace(RE, function(m, off){ var k = key(m); if (!KEYS.has(k)) return m; if (off > last) frag.append(t.slice(last, off));
-      var im = document.createElement('img'); im.className = 'emo'; im.alt = m; im.draggable = false; im.onerror = function(){ im.replaceWith(m); }; im.src = 'emo/' + k + '.svg'; frag.append(im); last = off + m.length; hit = 1; return m; });
+    t.replace(RE, function(m, off){ var k = key(m); if (!ok(k)) return m; if (off > last) frag.append(t.slice(last, off));
+      var im = document.createElement('img'); im.className = 'emo'; im.alt = m; im.draggable = false; im.onerror = function(){ BAD.add(k); im.replaceWith(m); }; im.src = 'emo/' + k + '.svg'; frag.append(im); last = off + m.length; hit = 1; return m; });
     if (!hit) return; if (last < t.length) frag.append(t.slice(last)); n.replaceWith(frag);
   }
   function dom(root){
@@ -2832,6 +2834,8 @@ var TBD = {ja:JSON.parse(document.getElementById('tbJa').textContent), en:JSON.p
 (function(){
 'use strict';
 var CHANGELOG = [
+  {v:'0.18.1', d:'2026-12-27', items:['🐛 電波のないところなどで、えもじの絵がよめなかったとき、画面がとまることがあったのをなおしました'],
+    en:['🐛 Fixed a freeze that could happen when an emoji image couldn’t load (for example, while offline)']},
   {v:'0.18.0', d:'2026-12-27', items:['🌐 英語でも遊べるようになりました。スマホの言語に合わせて日本語か英語で表示します（設定の「言語」で変えることもできます）','🔍 英語の画面では、英語のお題でパーツをさがせます（いらすとやは、お題を日本語になおしてさがします）'],
     en:['🌐 Tower Battle is now in English! It follows your device’s language, and you can change it under Language in Settings','🔍 On the English screen you can search for pieces with English topics (for Irasutoya, the topic is looked up in Japanese)']},
   {v:'0.17.10', d:'2026-12-27', items:['🐛 ゲーム中に画面がとまったり、うまく描けなくなることがあったのをなおしました']},
